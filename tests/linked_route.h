@@ -28,6 +28,24 @@ static unsigned routeKeys(int i) {
 }
 
 static void checkRoute(void) {
+#ifdef COOP_V11
+    // Check the native beam object on the receiving side of each volley.
+    static unsigned seen;
+    if (frame >= 516 && frame < 562) {
+        int i = frame < 535;
+        if (R(i, 0x658c) && H(i, 0x6588) == (uint16_t)-36) {
+            for (int j = 0; j < R(i, 0x11ee); ++j) {
+                int obj = 0xde8 + j * 8;
+                int tile = H(i, obj + 4);
+                if ((tile == 0x2880 || tile == 0x28a0) &&
+                    (H(i, obj) >> 14) == 1 && (H(i, obj + 2) & 511) < 240)
+                    seen |= 1u << i;
+            }
+        }
+    }
+    if (frame == 570)
+        CHECK(seen == 3);
+#endif
     int room;
     switch (frame) {
     case 470: case 2300: room = 0; break;
@@ -37,6 +55,12 @@ static void checkRoute(void) {
     default: return;
     }
     for (int i = 0; i < 2; ++i) {
+#ifdef COOP_V11
+        CHECK(H(i, 0x1310) == 99 && H(i, 0x1312) == 99);
+        // Clean ROM reserves 10 missiles but has no launcher at boot.
+        CHECK(H(i, 0x1314) == 10 && H(i, 0x1316) == 10);
+        CHECK(!H(i, 0x131a) && !R(i, 0x131c));
+#endif
         CHECK(R(i, 0x2c) == 0 && R(i, 0x2d) == room);
         CHECK(R(i, 0x600c) && R(i, 0x6040) && R(i, 0x60d0));
         if (room == 6)

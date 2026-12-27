@@ -215,6 +215,7 @@ initial_abilities:
     mov r0,#25
     strb r0,[r1]
 .endif
+.if V11 == 0
     ldr r1, =0x03001310
     mov r0,#199
     strh r0,[r1]
@@ -224,10 +225,15 @@ initial_abilities:
     strh r0,[r1,#6]
     mov r0,#1
     strb r0,[r1,#13]
+.endif
     ldr r1, =0x03001244
     mov r0,#0x10
     strh r0,[r1,#0x12]
+.if V11
+    mov r4,#0
+.else
     mov r4,#5
+.endif
 ability_normal:
     mov r0,r4
     call 0x0807df05
@@ -308,10 +314,12 @@ sprite_load_done:
 early_tick:
     stmfd sp!, {r4,lr}
     call 0x0800df59
+.if V11 == 0
     ldr r1,=0x03001310
     ldrb r0,[r1,#10]
     orr r0,r0,#1
     strb r0,[r1,#10]
+.endif
     bl active
     cmp r0,#0
     beq early_done

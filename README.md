@@ -21,6 +21,16 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v11 – Original starting equipment and remote Power Beam
+
+Build with `python build.py "<clean ROM>" --version 11` and load v11 on both sides. Use the same Link Mode menu, ship start and four-room route as v10 below. Link Mode still skips the intro. In story mode Start still skips the opening.
+
+- Start with 99 energy and the basic Power Beam. The clean game's internal missile reserve is 10, with the launcher unavailable and the missile HUD hidden. No early Charge, Wide, High Jump, Morph Ball or Bombs. Energy recovery uses the original code. Existing saves are not downgraded.
+- The receiver draws the Power Beam using native object tiles and palette. The running horizontal shot travels 9 pixels per frame, the stationary one 6. The v11 handshake separates these builds because bit 8 of the shot X field now carries running speed. The current four rooms fit in the remaining eight bits at two pixels per step. Revisit this limit before supporting wider rooms.
+- Remote shots are visual and may lag by a few frames. They do not cause local damage. Shared campaign progression is still pending. Use the Select shortcuts in the shaft if needed with the starting equipment.
+
+Run `python -m unittest discover -s tests` and `sh tests/run_linked_v6.sh 11`. The linked run checks equipment, both received running shots, the round trip and both private saves.
+
 ### v10 – Main Deck exploration
 
 Build with `python build.py "<clean ROM>" --version 10`. Load the same v10 build in both linked mGBA windows. On each menu, move to EXIT, press Right, then choose LINK MODE with A. Wait for a green check. Both players start at Samus’ ship with Link Mode equipment. The opening story sequence is skipped.
