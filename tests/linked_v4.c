@@ -12,14 +12,37 @@ static struct GBASIOLockstep linkBus;
 static struct GBASIOLockstepNode nodes[2];
 static int blocked[2], credit;
 static color_t video[2][240 * 160];
+static unsigned completedTransfers;
+static bool transferFinishing;
+static bool recordTransfers, transferOverflow;
+static unsigned frameWordCount;
+static uint16_t frameWords[64][2];
 
 // Two-node, single-threaded scheduler. The host grants cycles to the guest.
 // A mode change (including title reset) must release both waiting cores.
 static bool wake(struct mLockstep *l, unsigned mask) {
+    if (transferFinishing && l->transferActive == TRANSFER_IDLE &&
+        nodes[0].transferFinished && nodes[0].mode == SIO_MULTI &&
+        nodes[1].mode == SIO_MULTI) {
+        ++completedTransfers;
+        if (recordTransfers) {
+            if (frameWordCount < 64) {
+                frameWords[frameWordCount][0] = linkBus.multiRecv[0];
+                frameWords[frameWordCount][1] = linkBus.multiRecv[1];
+                ++frameWordCount;
+            } else {
+                transferOverflow = true;
+            }
+        }
+        transferFinishing = false;
+    }
     blocked[0] = 0;
     return true;
 }
 static bool pauseHost(struct mLockstep *l, unsigned mask) {
+    if (l->transferActive == TRANSFER_FINISHED && nodes[0].mode == SIO_MULTI &&
+        nodes[1].mode == SIO_MULTI)
+        transferFinishing = true;
     blocked[0] = 1;
     return true;
 }
@@ -38,7 +61,10 @@ static int32_t use(struct mLockstep *l, int id, int32_t t) {
     return credit;
 }
 static int32_t left(struct mLockstep *l, int id) { return credit; }
-static void unload(struct mLockstep *l, int id) { blocked[0] = blocked[1] = credit = 0; }
+static void unload(struct mLockstep *l, int id) {
+    blocked[0] = blocked[1] = credit = 0;
+    transferFinishing = false;
+}
 
 // Read-only v4 observations, relative to IWRAM.
 #define R(i, a) c[i]->busRead8(c[i], 0x03000000 + (a))
@@ -132,7 +158,12 @@ static void linked(void) {
 
 int main(int argc, char **argv) {
     void *before[2] = {NULL, NULL};
-    CHECK(argc == 2 && !strcmp(projectVersion, "0.10.5"));
+    FILE *metrics = NULL;
+    CHECK((argc == 2 || argc == 3) && !strcmp(projectVersion, "0.10.5"));
+    if (argc == 3) {
+        metrics = fopen(argv[2], "wx");
+        CHECK(metrics);
+    }
     struct mLockstep *l = &linkBus.d;
     mLockstepInit(l);
     GBASIOLockstepInit(&linkBus);
@@ -184,8 +215,31 @@ int main(int argc, char **argv) {
         if (frame == 1050)
             for (int i = 0; i < 2; i++)
                 CHECK(!H(i, 0x6000) && !R(i, 0x6004));
+        unsigned beforeTransfers = completedTransfers;
+        recordTransfers = metrics && frame >= 360 && frame < 480;
+        frameWordCount = 0;
+        transferOverflow = false;
         advance();
+        if (recordTransfers) {
+            CHECK(!transferOverflow && frameWordCount == completedTransfers - beforeTransfers);
+            CHECK(fprintf(metrics,
+                          "{\"frame\":%d,\"completed\":%u,\"local\":[%u,%u],"
+                          "\"remote\":[%u,%u],\"tx_pose\":[%u,%u],"
+                          "\"tx_y\":[%u,%u],\"timer\":[%u,%u],\"wire\":[",
+                          frame, completedTransfers - beforeTransfers,
+                          H(0, 0x125a), H(1, 0x125a),
+                          H(0, 0x6028) & 0xfff, H(1, 0x6028) & 0xfff,
+                          H(0, 0x601c) & 63, H(1, 0x601c) & 63,
+                          H(0, 0x601a) & 0x7ff, H(1, 0x601a) & 0x7ff,
+                          R(0, 0x600c), R(1, 0x600c)) > 0);
+            for (unsigned i = 0; i < frameWordCount; i++)
+                CHECK(fprintf(metrics, "%s[%u,%u]", i ? "," : "",
+                              frameWords[i][0], frameWords[i][1]) > 0);
+            CHECK(fputs("]}\n", metrics) >= 0);
+        }
     }
+    if (metrics)
+        CHECK(!fclose(metrics));
     for (int i = 0; i < 2; i++) {
         mCoreConfigDeinit(&c[i]->config);
         c[i]->deinit(c[i]);

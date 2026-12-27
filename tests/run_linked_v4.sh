@@ -1,6 +1,10 @@
 #!/bin/sh
 # From the checkout root, after building v4. No game data goes to the network.
 set -eu
+if [ "$#" -ne 0 ] && [ "$#" -ne 1 ]; then
+    echo "Usage: sh tests/run_linked_v4.sh [new-private-metrics-file]" >&2
+    exit 2
+fi
 rom=dist/Fusion-Overdrive-v4.gba
 echo "5e2fd0c8b9b775c131cf68bc8ec05dbcf4fca2d1a84546092cc8d8e0cfaede4f  $rom" | sha256sum -c -
 work=$(mktemp -d)
@@ -24,4 +28,4 @@ cc -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS \
     -I"$src/include" -I"$work/build/include" tests/linked_v4.c \
     "$work/build/libmgba.a" -lm -pthread -o "$work/linked"
 # Discard verbose internal emulator logs. Checks and results use stderr.
-timeout 120 "$work/linked" "$rom" >/dev/null
+timeout 120 "$work/linked" "$rom" "$@" >/dev/null
