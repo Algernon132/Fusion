@@ -52,8 +52,9 @@ def patch_records(version):
         else:
             # Use native handler call hook rather than v2 beam entry hook.
             records = [(a, d) for a, d in records if a not in (0xDD24,0x79ED40)]
-            from coop_build import assemble
+            from coop_build import assemble, validate_v4_layout
             records += assemble()
+            validate_v4_layout(records, BASE_SIZE)
     return records
 
 def make_ips(records):
