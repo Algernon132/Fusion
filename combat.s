@@ -1,0 +1,645 @@
+; v7 Link Mode extension. r4 is 03006000. State offsets (hex):
+; 64 pending X, 68 slot cursor, 6c poses to next target report,
+; 70 HP, 74 round, 78 guest contribution, 7c flash, 80 target enabled.
+; 480..57f local and 580..67f received shots, 16 records of 16 bytes.
+; Session resets preserve the native player, render backups and serial latch.
+combat_clear:
+    add r0,r4,#0x64
+    mov r1,#0
+    mov r2,#8
+combat_clear_header:
+    str r1,[r0],#4
+    subs r2,r2,#1
+    bne combat_clear_header
+    add r0,r4,#0x480
+    mov r2,#128
+combat_clear_slots:
+    str r1,[r0],#4
+    subs r2,r2,#1
+    bne combat_clear_slots
+    bx lr
+
+; Tail call after Y completes. Prefer a due score, then a dirty local slot.
+; With no changes, immediately resume 2-word movement updates.
+combat_schedule:
+    stmfd sp!,{r5-r8,lr}
+    ldr r0,[r4,#0x38]
+    add r0,r0,#1
+    and r0,r0,#3
+    str r0,[r4,#0x38]
+    ldr r0,[r4,#0x80]
+    cmp r0,#0
+    beq combat_find
+    ldr r0,[r4,#0x6c]
+    cmp r0,#0
+    subne r0,r0,#1
+    strne r0,[r4,#0x6c]
+    bne combat_find
+    mov r0,#8
+    str r0,[r4,#0x6c]
+    ldr r0,[r4,#8]
+    cmp r0,#1
+    ldreq r1,[r4,#0x70]
+    ldrne r1,[r4,#0x78]
+    ldr r2,[r4,#0x74]
+    orr r1,r1,r2,lsl #4
+    eor r2,r1,#63
+    orr r1,r1,r2,lsl #6
+    orr r1,r1,#0x7000
+    strh r1,[r4,#28]
+    mov r0,#4
+    b combat_scheduled
+combat_find:
+    ldr r5,[r4,#0x68]
+    add r6,r4,#0x480
+    mov r7,#16
+combat_find_loop:
+    add r8,r6,r5,lsl #4
+    ldrb r0,[r8,#6]
+    cmp r0,#0
+    bne combat_pack
+    add r5,r5,#1
+    and r5,r5,#15
+    subs r7,r7,#1
+    bne combat_find_loop
+    mov r0,#0
+    b combat_scheduled
+combat_pack:
+    mov r0,#0
+    strb r0,[r8,#6]
+    ldrb r2,[r8,#4]
+    cmp r2,#0
+    beq combat_remove
+    ldrh r0,[r8]
+    mov r0,r0,lsr #3
+    ldrh r1,[r8,#2]
+    mov r1,r1,lsr #4
+    ldrb r3,[r8,#5]
+    orr r1,r1,r3,lsl #7
+    sub r2,r2,#1
+    orr r1,r1,r2,lsl #10
+    b combat_parity
+combat_remove:
+    ldr r0,=511
+    mov r1,#0
+combat_parity:
+    orr r0,r0,r5,lsl #9
+    add r5,r5,#1
+    and r5,r5,#15
+    str r5,[r4,#0x68]
+    eor r2,r0,r1
+    bl combat_fold
+    orr r0,r0,r2,lsl #13
+    orr r1,r1,#0x6000
+    strh r0,[r4,#28]
+    strh r1,[r4,#30]
+    mov r0,#2
+combat_scheduled:
+    str r0,[r4,#16]
+    ldmfd sp!,{r5-r8,lr}
+    bx lr
+combat_fold:
+    eor r2,r2,r2,lsr #8
+    eor r2,r2,r2,lsr #4
+    eor r2,r2,r2,lsr #2
+    eor r2,r2,r2,lsr #1
+    and r2,r2,#1
+    bx lr
+.ltorg
+
+; An auxiliary word never activates a session or keeps a stale partner alive.
+combat_receive:
+    stmfd sp!,{r5-r8,lr}
+    mov r0,#0
+    str r0,[r4,#20]
+    ldr r5,[r4,#0x64]
+    str r0,[r4,#0x64]
+    mov r0,r8,lsr #12
+    cmp r0,#7
+    beq combat_report
+    cmp r0,#6
+    beq combat_second
+    cmp r8,#0x4000
+    orrlo r8,r8,#0x10000
+    strlo r8,[r4,#0x64]
+    b combat_return
+combat_second:
+    tst r5,#0x10000
+    beq combat_return
+    bic r5,r5,#0x10000
+    bic r8,r8,#0x6000
+    eor r2,r5,r8
+    bl combat_fold
+    cmp r2,#0
+    bne combat_return
+    mov r0,r5,lsr #9
+    and r0,r0,#15
+    add r6,r4,#0x580
+    add r6,r6,r0,lsl #4
+    mov r0,r5,lsl #23
+    mov r0,r0,lsr #23
+    ldr r1,=511
+    cmp r0,r1
+    moveq r1,#0
+    streq r1,[r6,#12]
+    beq combat_return
+    mov r0,r0,lsl #3
+    cmp r0,#0xc40
+    bhs combat_return
+    and r1,r8,#127
+    mov r1,r1,lsl #4
+    cmp r1,#0x600
+    bhs combat_return
+    add r0,r0,#4
+    add r1,r1,#8
+    str r0,[r6]
+    str r1,[r6,#4]
+    mov r7,r8,lsr #10
+    add r7,r7,#1
+    strb r7,[r6,#13]
+    ; Bombs use direction 7 for the native blast phase.
+    mov r0,r8,lsr #7
+    and r0,r0,#7
+    strb r0,[r6,#14]
+    mov r0,#22
+    cmp r7,#4
+    moveq r0,#70
+    strb r0,[r6,#12]
+    mov r0,r8,lsr #7
+    and r0,r0,#7
+    mov r1,#24
+    cmp r7,#3
+    moveq r1,#15
+    cmp r7,#4
+    moveq r1,#0
+    mov r2,#0
+    cmp r0,#2
+    blo combat_sign
+    cmp r0,#6
+    bhs combat_vertical
+    sub r1,r1,r1,lsr #2
+    cmp r0,#4
+    rsblo r2,r1,#0
+    movhs r2,r1
+    b combat_sign
+combat_vertical:
+    cmp r0,#6
+    rsbeq r2,r1,#0
+    movne r2,r1
+    mov r1,#0
+combat_sign:
+    tst r0,#1
+    rsbne r1,r1,#0
+    strh r1,[r6,#8]
+    strh r2,[r6,#10]
+    b combat_return
+
+; 0111 + inverted six-bit payload + two-bit round + absolute four-bit value.
+; The host owns HP. Guest repeats cumulative damage rather than individual hits.
+combat_report:
+    and r0,r8,#63
+    mov r1,r8,lsr #6
+    and r1,r1,#63
+    eor r1,r1,r0
+    cmp r1,#63
+    bne combat_return
+    and r1,r0,#15
+    cmp r1,#8
+    bhi combat_return
+    mov r2,r0,lsr #4
+    ldr r3,[r4,#0x74]
+    ldr r5,[r4,#8]
+    cmp r5,#1
+    beq combat_guest_report
+    ldr r0,[r4,#0x80]
+    cmp r0,#0
+    beq combat_new_round
+    cmp r3,r2
+    bne combat_new_round
+    ldr r0,[r4,#0x70]
+    cmp r0,r1
+    bls combat_return
+    sub r0,r0,r1
+    bl combat_damage
+    b combat_return
+combat_new_round:
+    str r2,[r4,#0x74]
+    str r1,[r4,#0x70]
+    mov r0,#0
+    str r0,[r4,#0x78]
+    str r0,[r4,#0x7c]
+    mov r0,#1
+    str r0,[r4,#0x80]
+    b combat_return
+combat_guest_report:
+    cmp r3,r2
+    bne combat_return
+    ldr r0,[r4,#0x78]
+    cmp r1,r0
+    bls combat_return
+    str r1,[r4,#0x78]
+    sub r0,r1,r0
+    bl combat_damage
+combat_return:
+    ldmfd sp!,{r5-r8,lr}
+    bx lr
+combat_damage:
+    ldr r1,[r4,#0x70]
+    cmp r1,#0
+    bxeq lr
+    subs r1,r1,r0
+    movlo r1,#0
+    str r1,[r4,#0x70]
+    mov r0,#8
+    str r0,[r4,#0x7c]
+    mov r0,#0
+    str r0,[r4,#0x6c]
+    bx lr
+.ltorg
+
+; Draw is called after the real player has been restored. Never inject
+; remote visuals into the native projectile array or modify local HP.
+combat_draw:
+    stmfd sp!,{r4-r11,lr}
+    bl link_badge
+    ldr r0,[r4,#0x40]
+    cmp r0,#0
+    beq combat_draw_done
+    ldr r0,[r4,#0x34]
+    cmp r0,#4
+    bne combat_draw_done
+    ldr r0,[r4,#8]
+    cmp r0,#1
+    bne combat_scan
+    ldr r0,=0x030011ec
+    ldrh r0,[r0]
+    and r0,r0,#12
+    cmp r0,#4
+    bne combat_scan
+    ; Select starts a new eight-point practice round. Start+Select still exits.
+    ldr r0,[r4,#0x74]
+    add r0,r0,#1
+    and r0,r0,#3
+    str r0,[r4,#0x74]
+    mov r0,#1
+    str r0,[r4,#0x80]
+    mov r0,#8
+    str r0,[r4,#0x70]
+    mov r0,#0
+    str r0,[r4,#0x78]
+    str r0,[r4,#0x7c]
+    str r0,[r4,#0x6c]
+combat_scan:
+    ; Read the primary native slot only, excluding spread children and trails.
+    ; Local record: x,y, kind, direction, dirty, hit, refresh countdown, age.
+    ldr r5,=0x03000960
+    add r6,r4,#0x480
+    mov r7,#16
+combat_scan_loop:
+    ldrb r0,[r5]
+    tst r0,#1
+    beq combat_absent
+    ldrb r8,[r5,#15]
+    cmp r8,#10
+    moveq r8,#3
+    beq combat_live
+    cmp r8,#16
+    moveq r8,#4
+    beq combat_live
+    ldrb r0,[r5,#19]
+    cmp r0,#0
+    bne combat_absent
+    cmp r8,#1
+    movls r8,#1
+    bls combat_live
+    sub r8,r8,#5
+    cmp r8,#1
+    bhi combat_absent
+    mov r8,#2
+combat_live:
+    ldrh r9,[r5,#10]
+    ldrh r10,[r5,#8]
+    cmp r9,#0xc40
+    bhs combat_absent
+    cmp r10,#0x600
+    bhs combat_absent
+    ldrb r0,[r6,#4]
+    cmp r0,r8
+    bne combat_spawn
+    cmp r8,#4
+    beq combat_refresh
+    ldrb r0,[r6,#9]
+    ldrb r1,[r5,#30]
+    cmp r1,r0
+    blo combat_spawn
+combat_refresh:
+    ldrb r0,[r6,#8]
+    subs r0,r0,#1
+    strbne r0,[r6,#8]
+    bne combat_store
+    b combat_dirty
+combat_spawn:
+    mov r0,#0
+    strb r0,[r6,#7]
+combat_dirty:
+    mov r0,#1
+    strb r0,[r6,#6]
+    mov r0,#10
+    cmp r8,#4
+    moveq r0,#30
+    strb r0,[r6,#8]
+combat_store:
+    strh r9,[r6]
+    strh r10,[r6,#2]
+    strb r8,[r6,#4]
+    ldrb r0,[r5,#30]
+    strb r0,[r6,#9]
+    ldrb r0,[r5,#16]
+    ldrb r1,[r5]
+    tst r1,#0x40
+    moveq r1,#1
+    movne r1,#0
+    cmp r0,#2
+    addeq r1,r1,#2
+    cmp r0,#3
+    addeq r1,r1,#4
+    cmp r0,#4
+    moveq r1,#6
+    cmp r0,#5
+    moveq r1,#7
+    cmp r8,#4
+    bne combat_set_direction
+    ldrb r0,[r5]
+    tst r0,#4
+    moveq r1,#0
+    movne r1,#7
+    ldrb r0,[r6,#5]
+    cmp r0,r1
+    movne r0,#1
+    strbne r0,[r6,#6]
+combat_set_direction:
+    strb r1,[r6,#5]
+    bl combat_hit
+    b combat_scan_next
+combat_absent:
+    ldrb r0,[r6,#4]
+    cmp r0,#0
+    movne r0,#1
+    strbne r0,[r6,#6]
+    mov r0,#0
+    strb r0,[r6,#4]
+combat_scan_next:
+    add r5,r5,#32
+    add r6,r6,#16
+    subs r7,r7,#1
+    bne combat_scan_loop
+
+    add r5,r4,#0x580
+    mov r6,#16
+combat_fx_loop:
+    ldrb r0,[r5,#12]
+    cmp r0,#0
+    beq combat_fx_next
+    sub r0,r0,#1
+    strb r0,[r5,#12]
+    ldr r0,[r5]
+    ldr r1,[r5,#4]
+    ldrb r2,[r5,#13]
+    cmp r2,#4
+    beq combat_bomb
+    bl combat_obj
+    ; Add a directional trail on the last sampled trajectory.
+    ldr r0,[r5]
+    ldr r1,[r5,#4]
+    ldrsh r2,[r5,#8]
+    sub r0,r0,r2
+    ldrsh r2,[r5,#10]
+    sub r1,r1,r2
+    ldrb r2,[r5,#13]
+    add r2,r2,#9
+    bl combat_obj
+    b combat_move
+combat_bomb:
+    sub r1,r1,#14
+    ldrb r3,[r5,#14]
+    cmp r3,#7
+    bne combat_bomb_draw
+    mov r2,#6
+    bl combat_obj
+    mov r7,#4
+combat_blast:
+    ldr r0,[r5]
+    ldr r1,[r5,#4]
+    sub r1,r1,#14
+    tst r7,#1
+    addne r0,r0,#36
+    subeq r0,r0,#36
+    tst r7,#2
+    addne r1,r1,#36
+    subeq r1,r1,#36
+    mov r2,#3
+    bl combat_obj
+    subs r7,r7,#1
+    bne combat_blast
+    b combat_fx_next
+combat_bomb_draw:
+    bl combat_obj
+combat_move:
+    ldr r0,[r5]
+    ldrsh r1,[r5,#8]
+    add r0,r0,r1
+    str r0,[r5]
+    ldr r0,[r5,#4]
+    ldrsh r1,[r5,#10]
+    add r0,r0,r1
+    str r0,[r5,#4]
+combat_fx_next:
+    add r5,r5,#16
+    subs r6,r6,#1
+    bne combat_fx_loop
+
+    ldr r5,[r4,#0x70]
+    ldr r6,[r4,#0x7c]
+    cmp r6,#0
+    subne r6,r6,#1
+    strne r6,[r4,#0x7c]
+    cmp r5,#0
+    bne combat_target
+    cmp r6,#0
+    beq combat_draw_done
+    ; Break into four sparks on a knockout.
+    rsb r7,r6,#8
+    mov r7,r7,lsl #3
+    mov r8,#4
+combat_spark:
+    mov r0,#896
+    mov r1,#1280
+    sub r1,r1,#20
+    tst r8,#1
+    addne r0,r0,r7
+    subeq r0,r0,r7
+    tst r8,#2
+    addne r1,r1,r7
+    subeq r1,r1,r7
+    mov r2,#1
+    bl combat_obj
+    subs r8,r8,#1
+    bne combat_spark
+    b combat_draw_done
+combat_target:
+    mov r0,#896
+    mov r1,#1280
+    sub r1,r1,#20
+    cmp r6,#0
+    moveq r2,#5
+    movne r2,#6
+    bl combat_obj
+    ; Each segment shows two HP, half-filled for odd values.
+    mov r6,#0
+combat_bar:
+    mov r0,#848
+    add r0,r0,r6,lsl #5
+    mov r1,#1168
+    cmp r5,#2
+    movge r2,#7
+    movlt r2,#9
+    cmp r5,#1
+    moveq r2,#8
+    bl combat_obj
+    sub r5,r5,#2
+    add r6,r6,#1
+    cmp r6,#4
+    blo combat_bar
+combat_draw_done:
+    ldmfd sp!,{r4-r11,lr}
+    bx lr
+.ltorg
+
+; World-space target at the mid-point of the two spawn positions.
+; Only the shooter's live native primary slot can score. One hit per slot life.
+combat_hit:
+    ldr r0,[r4,#0x70]
+    cmp r0,#0
+    bxeq lr
+    ldrb r0,[r6,#7]
+    cmp r0,#0
+    bxne lr
+    mov r2,#28
+    cmp r8,#4
+    bne combat_bounds
+    ldrb r0,[r5]
+    tst r0,#4
+    bxeq lr
+    mov r2,#100
+combat_bounds:
+    sub r0,r9,#896
+    cmp r0,#0
+    rsbmi r0,r0,#0
+    cmp r0,r2
+    bxhi lr
+    sub r0,r10,#1280
+    add r0,r0,#20
+    cmp r0,#0
+    rsbmi r0,r0,#0
+    cmp r0,r2
+    bxhi lr
+    mov r0,#1
+    strb r0,[r6,#7]
+    cmp r8,#2
+    moveq r0,#3
+    movhi r0,#2
+    ldr r1,[r4,#8]
+    cmp r1,#1
+    beq combat_damage
+    ldr r1,[r4,#0x78]
+    add r1,r1,r0
+    cmp r1,#8
+    movhi r1,#8
+    str r1,[r4,#0x78]
+    mov r1,#0
+    str r1,[r4,#0x6c]
+    bx lr
+
+; World coordinates in quarter pixels. Clip before masking hardware positions.
+combat_obj:
+    ldr r3,=0x03001228
+    ldrh ip,[r3]
+    sub r0,r0,ip
+    ldrh ip,[r3,#2]
+    sub r1,r1,ip
+    mov r0,r0,asr #2
+    mov r1,r1,asr #2
+    sub r0,r0,#4
+    sub r1,r1,#4
+    cmn r0,#7
+    bxlt lr
+    cmp r0,#240
+    bxge lr
+    cmn r1,#7
+    bxlt lr
+    cmp r1,#160
+    bxge lr
+    ldr r3,=0x030011ee
+    ldrb ip,[r3]
+    cmp ip,#120
+    bxhs lr
+    stmfd sp!,{r4,lr}
+    ldr r4,=0x03000de8
+    add r4,r4,ip,lsl #3
+    add ip,ip,#1
+    strb ip,[r3]
+    and r1,r1,#255
+    strh r1,[r4]
+    mov r0,r0,lsl #23
+    mov r0,r0,lsr #23
+    strh r0,[r4,#2]
+    ldr r0,=0xe3ef
+    add r0,r0,r2
+    strh r0,[r4,#4]
+    ldmfd sp!,{r4,lr}
+    bx lr
+.ltorg
+
+; Isolated chamber OBJ tiles 1008..1019, OBJ palette 14. Once per room.
+combat_upload:
+    stmfd sp!,{r4,lr}
+    bl badge_upload
+    ldmfd sp!,{r4,lr}
+    ldr r0,[r4,#0x84]
+    cmp r0,#0
+    bxne lr
+    mov r0,#1
+    str r0,[r4,#0x84]
+    adr r0,combat_tiles
+    ldr r1,=0x06017e00
+    mov r2,#96
+combat_tile_loop:
+    ldr r3,[r0],#4
+    str r3,[r1],#4
+    subs r2,r2,#1
+    bne combat_tile_loop
+    ldmia r0,{r0-r3}
+    stmfd sp!,{r4,lr}
+    ldr r4,=0x050003c0
+    stmia r4,{r0-r3}
+    ldmfd sp!,{r4,lr}
+    bx lr
+.align 2
+combat_tiles:
+    ; Beam, charged beam, missile, bomb
+    .word 0,0,0x00222200,0x02111120,0x02111120,0x00222200,0,0
+    .word 0x00033000,0x00322300,0x03211230,0x32111123,0x32111123,0x03211230,0x00322300,0x00033000
+    .word 0,0x00044000,0x00411400,0x44111144,0x44111144,0x00411400,0x00044000,0
+    .word 0,0x00444400,0x04222240,0x04211240,0x04211240,0x04222240,0x00444400,0
+    ; Practice core, impact flash and health segments
+    .word 0x00666600,0x06444460,0x64555546,0x64511546,0x64511546,0x64555546,0x06444460,0x00666600
+    .word 0x00111100,0x01444410,0x14111141,0x14111141,0x14111141,0x14111141,0x01444410,0x00111100
+    .word 0,0,0x66666666,0x67776777,0x67776777,0x66666666,0,0
+    .word 0,0,0x66666666,0x65556777,0x65556777,0x66666666,0,0
+    .word 0,0,0x66666666,0x65556555,0x65556555,0x66666666,0,0
+    ; Beam, charge and missile trails
+    .word 0,0,0x00022000,0x00211200,0x00211200,0x00022000,0,0
+    .word 0,0x00033000,0x00322300,0x03211230,0x03211230,0x00322300,0x00033000,0
+    .word 0,0,0x00044000,0x00411400,0x00411400,0x00044000,0,0
+    .short 0,0x7fff,0x7fe0,0x7c1f,0x02df,0x2513,0x0c42,0x43ec
+.ltorg

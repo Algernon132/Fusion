@@ -67,23 +67,60 @@ static void seedStory(int i) {
 
 // Start one copy late to distinguish room entry from serial clock skew.
 static int late = -1;
+// Keep the same movement/reconnection script after the optional combat test.
+static int timeline(void) {
+#ifdef COOP_V7
+    if (frame >= 930)
+        return frame - 540;
+#endif
+    return frame;
+}
+
 static unsigned keys(int i) {
-    if (frame >= 1110 && frame < 1116)
-        return KEY(START) | KEY(SELECT);
-    if (i == 1 && frame >= 570 && frame < 576)
-        return KEY(START) | KEY(SELECT);
-    if (frame >= 1015 && frame < 1100)
-        return i ? KEY(LEFT) : KEY(RIGHT);
-    if (frame >= 400 && frame < 430 && !i)
-        return KEY(RIGHT);
-    if (frame >= 460 && frame < 490 && i)
-        return KEY(LEFT);
-    if (frame % 30 >= 4 || H(i, 0x6000) == 0x4f50)
+#ifdef COOP_V7
+    if (frame >= 390 && frame < 930) {
+        if (frame == 391)
+            return i ? KEY(RIGHT) : KEY(LEFT);
+        if (frame == 395 && !i)
+            return KEY(SELECT);
+        if ((frame == 410 && i) || (frame == 440 && !i))
+            return KEY(B);
+        if (frame >= 460 && frame < 550)
+            return KEY(B);
+        if (frame >= 595 && frame <= 603)
+            return KEY(R) | (frame == 603 ? KEY(B) : 0);
+        if ((frame >= 650 && frame < 662) || (frame >= 670 && frame < 678))
+            return KEY(DOWN);
+        if (frame >= 692 && frame < 696)
+            return KEY(B);
+        if ((frame >= 770 && frame < 780) || (frame >= 790 && frame < 800))
+            return KEY(UP);
+        if (frame >= 810 && frame < 830)
+            return KEY(UP) | (frame >= 815 ? KEY(B) : 0);
+        if (frame >= 850 && frame < 875)
+            return KEY(L) | (frame >= 860 ? KEY(B) : 0);
+        if (frame == 910 && !i)
+            return KEY(SELECT);
         return 0;
-    if (frame >= 1116 || R(i, 0x6004) != 1)
+    }
+#endif
+    int tick = timeline();
+    if (tick >= 1110 && tick < 1116)
+        return KEY(START) | KEY(SELECT);
+    if (i == 1 && tick >= 570 && tick < 576)
+        return KEY(START) | KEY(SELECT);
+    if (tick >= 1015 && tick < 1100)
+        return i ? KEY(LEFT) : KEY(RIGHT);
+    if (tick >= 400 && tick < 430 && !i)
+        return KEY(RIGHT);
+    if (tick >= 460 && tick < 490 && i)
+        return KEY(LEFT);
+    if (tick % 30 >= 4 || H(i, 0x6000) == 0x4f50)
+        return 0;
+    if (tick >= 1116 || R(i, 0x6004) != 1)
         return KEY(START);
     int cursor = R(i, 0x1491);
-    if (cursor == 5 && frame < (i == late ? 320 : 290))
+    if (cursor == 5 && tick < (i == late ? 320 : 290))
         return 0;
     if (cursor < 4)
         return KEY(DOWN);
@@ -133,6 +170,43 @@ static void linked(void) {
     }
 }
 
+#ifdef COOP_V7
+static void checkCombat(void) {
+    for (int i = 0; i < 2; ++i) {
+        CHECK(R(i, 0x6034) == 4 && R(i, 0x6040));
+        if (frame == 408 || frame == 429 || frame == 456 || frame == 520) {
+            int hp = frame == 408 ? 8 : frame == 429 ? 7 : frame == 456 ? 6 : 4;
+            CHECK(R(i, 0x6070) == hp);
+            CHECK(countPixels(i, 0, 85, 240, 38, 0x84ff63) == hp * 6);
+        }
+        if (frame == 580)
+            CHECK(!R(i, 0x6070) && R(i, 0x6078) >= 2);
+        if (frame == 926)
+            CHECK(R(i, 0x6070) == 8 && R(i, 0x6074) == 2 && !R(i, 0x6078));
+        if ((frame == 422 && !i) || (frame == 452 && i)) {
+            CHECK(R(i, 0x658d) == 1 && R(i, 0x658c));
+            CHECK(countPixels(i, 0, 95, 240, 50, 0xffff00) >= 8);
+        }
+        if (frame == 565) {
+            CHECK(R(i, 0x658d) == 2 && R(i, 0x658c));
+            CHECK(countPixels(i, 0, 95, 240, 50, 0xff00ff) >= 8);
+        }
+        if (frame == 624) {
+            CHECK(R(i, 0x658d) == 3 && R(i, 0x658c));
+            CHECK(countPixels(i, 0, 95, 240, 50, 0x00b5ff) >= 6);
+        }
+        if (frame == 720) {
+            CHECK(R(i, 0x658d) == 4 && R(i, 0x658c));
+            CHECK(countPixels(i, 0, 120, 240, 30, 0xffff00) >= 6);
+        }
+        if (frame == 832 || frame == 878) {
+            CHECK(R(i, 0x658d) == 1 && R(i, 0x658c));
+            CHECK(countPixels(i, 0, 25, 240, 100, 0xffff00) >= 6);
+        }
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
     void *before[2] = {NULL, NULL};
     CHECK(argc == 4 && !strcmp(projectVersion, "0.11.0"));
@@ -158,8 +232,18 @@ int main(int argc, char **argv) {
         GBASIOLockstepCoordinatorAttach(&bus, &nodes[i]);
         p->setPeripheral(p, mPERIPH_GBA_LINK_PORT, &nodes[i].d);
     }
-    for (frame = 0; frame < 1300; ++frame) {
-        if (frame == 180 || frame == 1290) {
+    for (frame = 0; timeline() < 1300; ++frame) {
+        int tick = timeline();
+#ifdef COOP_V7
+        if (frame > 390 && frame < 930) {
+            checkCombat();
+            advance();
+            continue;
+        }
+        if (tick == 660)
+            CHECK(!R(0, 0x6080) && !R(0, 0x6070) && !R(0, 0x658c));
+#endif
+        if (tick == 180 || tick == 1290) {
             for (int i = 0; i < 2; ++i) {
                 CHECK(R(i, 0x6004) == 1 && !H(i, 0x6000));
                 void *save = snapshot(c[i]);
@@ -178,15 +262,15 @@ int main(int argc, char **argv) {
                 CHECK(countPixels(i, 102, 141, 18, 19, 0x0029ef) > 10);
             }
         }
-        if (frame == 390 || frame == 456 || frame == 545 || frame == 1010)
+        if (frame == 390 || tick == 456 || tick == 545 || tick == 1010)
             linked();
-        if (frame == 1095) {
+        if (tick == 1095) {
             for (int i = 0; i < 2; ++i) {
                 CHECK(R(i, 0x6060) == 2);
                 CHECK(countPixels(i, i ? 228 : 4, 76, 8, 8, 0x00ffff) > 8);
             }
         }
-        if (frame == 660)
+        if (tick == 660)
             CHECK(!R(0, 0x600c) && !R(0, 0x6040) && !H(1, 0x6000));
         advance();
     }
@@ -197,6 +281,9 @@ int main(int argc, char **argv) {
         c[i]->deinit(c[i]);
     }
     GBASIOLockstepCoordinatorDeinit(&bus);
+#ifdef COOP_V7
+    fprintf(stderr, "PASS v7 projectiles and shared target\n");
+#endif
     fprintf(stderr, "PASS mGBA %s offset %d late %d: cursor, both suits, movement, arrows, rejoin, saves\n",
             projectVersion, offset, late);
 }

@@ -5,6 +5,14 @@
 ; 58 smoothing-initialized flag.
 ; States: 1 HELLO, 2 READY, 3 WELCOME, 4 ACTIVE, 5 INCOMPATIBLE.
 ; Distinct negotiation tokens prevent decoding an old aim as animation.
+.if V7
+.equ HELLO,0x5c01
+.equ READY,0x5c02
+.equ WELCOME,0x5c03
+    b link_poll_v5
+    b combat_draw
+    b combat_upload
+.else
 .if V6
 .equ HELLO,0x5b01
 .equ READY,0x5b02
@@ -13,6 +21,7 @@
 .equ HELLO,0x5a01
 .equ READY,0x5a02
 .equ WELCOME,0x5a03
+.endif
 .endif
 link_poll_v5:
     stmfd sp!,{r4-r8,lr}
@@ -33,6 +42,10 @@ link_poll_v5:
     strh r0,[r5,#8]
     mov r0,#0
     str r0,[r4,#8]
+.if V7
+    bl combat_clear
+    mov r0,#0
+.endif
     str r0,[r4,#12]
     str r0,[r4,#16]
     str r0,[r4,#20]
@@ -108,6 +121,18 @@ v5_latched:
     cmp r8,#0x6000
     blo v5_peer_protocol
 v5_peer_data:
+.if V7
+    tst r8,#0x8000
+    bne v7_pose
+    cmp r3,#4
+    bne v5_send
+    bl combat_receive
+    bl v5_advance_tx
+    b v5_send
+v7_pose:
+    mov r0,#0
+    str r0,[r4,#0x64]
+.endif
     ; Only 10 (X) and 11 (Y) are data. Never activate on an untagged word.
     tst r8,#0x8000
     beq v5_serial_error
@@ -214,6 +239,17 @@ v5_advance_tx:
     cmp r0,#4
     bxne lr
     ldr r0,[r4,#16]
+.if V7
+    ; 0/1 pose, 2/3 projectile, 4 target status. Never interleave pairs.
+    cmp r0,#1
+    beq combat_schedule
+    cmp r0,#2
+    movhi r0,#0
+    addeq r0,r0,#1
+    movlo r0,#1
+    str r0,[r4,#16]
+    bx lr
+.endif
     eor r0,r0,#1
     str r0,[r4,#16]
     cmp r0,#0
@@ -226,6 +262,9 @@ v5_advance_tx:
 
 v5_serial_error:
     mov r0,#0
+.if V7
+    str r0,[r4,#0x64]
+.endif
     str r0,[r4,#16]
     str r0,[r4,#20]
 v5_send:
@@ -333,6 +372,10 @@ v6_not_run:
     strh r0,[r4,#24]
     strh r1,[r4,#26]
 v5_send_saved_word:
+.if V7
+    cmp r7,#4
+    moveq r7,#2
+.endif
     add r2,r4,#24
     add r2,r2,r7,lsl #1
     ldrh r2,[r2]
@@ -375,6 +418,11 @@ v5_activate:
     bx lr
 
 v5_reset_session:
+.if V7
+    stmfd sp!,{r0,lr}
+    bl combat_clear
+    ldmfd sp!,{r0,lr}
+.endif
     mov r0,#0
     str r0,[r4,#12]
     str r0,[r4,#16]

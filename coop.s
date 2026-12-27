@@ -663,7 +663,11 @@ remap_done:
 draw_poll:
     bl link_poll
 .if V6
+.if V7
+    call 0x087a1004
+.else
     bl link_badge
+.endif
 .endif
 draw_done:
     ldmfd sp!,{r4-r11,lr}
@@ -678,7 +682,11 @@ vblank_hook:
     beq vblank_done
     ldr r4,=0x03006000
 .if V6
+.if V7
+    call 0x087a1008
+.else
     bl badge_upload
+.endif
 .endif
     ldr r0,[r4,#48]
     cmp r0,#0

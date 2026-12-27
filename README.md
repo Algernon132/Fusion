@@ -21,6 +21,22 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v7 – Remote projectiles and shared target practice
+
+Build with `python build.py "<clean ROM>" --version 7`. Start the same v7 build on both players and enter Link Mode as in v6. The green check means the partner is connected. Remote weapons work without activating the target.
+
+After connecting, **Player 1 taps Select** to start or reset a round. Face each other from the starting positions and press B to fire across the orange target. Each of the eight green blocks is one point. Normal beams take one point, charged beams three, missiles and nearby bomb blasts two. The core flashes on a hit, breaks apart at zero and stays down until another round. Start+Select still exits. There is no friendly fire, save change, enemy AI or campaign integration.
+
+The remote player sees simplified effects. The native game handles the shooter's own shots. The partner sees the primary beam rather than each spread component. Remote trajectories are estimated between samples, so impact timing and clipping can differ. Only local native shots can register hits. During heavy fire, pose updates share bandwidth with projectile data. The target is stationary and shots pass through it.
+
+#### Reproduction and implementation
+
+- `python -m unittest discover -s tests` includes synthetic slot, parity, timeout, mixed-version, duplicate, lost-report and round-reset checks.
+- After building v7, `sh tests/run_linked_v6.sh 7` runs the pinned mGBA 0.11.0 linked suite with combat enabled. It checks both screens for projectile colors, target health, motion, cursor and arrows, then verifies reconnection and unchanged saves. Omitting the argument keeps the original v6 run.
+- Handshake 0x5c01–03. After a complete pose the sender may insert one auxiliary packet. Projectile word one uses prefix 00, parity, four-bit slot and nine-bit X (511 clears). Word two uses prefix 0110, two-bit weapon, three-bit direction and seven-bit Y. Cosmetic updates expire independently. Only valid poses keep active movement data fresh.
+- A target report carries prefix 0111, six inverse check bits, a two-bit round and a four-bit absolute value. The host publishes HP. The guest repeats cumulative damage and the host applies only increases during that round. Reports repeat on an ordered link. This is a limited practice protocol, not general reliable delivery. Round IDs wrap after four starts.
+- No new engine hooks. Version 7 dispatches poll, draw and VBlank via the existing extension base, +4 and +8. New private IWRAM offsets from 0x03006000 are 0x64–0x87 for staging, scheduling, target and graphics state, 0x480–0x57f for local slot observations and 0x580–0x67f for remote visuals. Read-only local projectiles begin at 0x03000960. Room-only graphics use OBJ tiles 1008–1019 and palette 14 entries 0–7. Effects stop appending at 120 shadow OAM entries. Recheck these allocations before enabling ordinary actors.
+
 ### v6 – Link Mode playtest
 
 Build with `python build.py "<clean ROM>" --version 6`. Use this build on **both** players. Start fresh instances in mGBA multiplayer, load the same build in each, then navigate down to EXIT and press Right for LINK MODE. The helmet should move beside the label. Press A on each. Start+Select exits to the title.
