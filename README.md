@@ -2,6 +2,10 @@
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
+## Co-op development roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the full co-op architecture, integration milestones, and independently claimable [GitHub work tickets](https://github.com/Algernon132/Fusion/issues). Start by claiming an unblocked issue and following the contribution workflow.
+
 ## Build
 
 Python 3.10+ is required. Install the pinned assembler and test dependency, then build from the repository root:
