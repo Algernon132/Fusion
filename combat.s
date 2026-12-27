@@ -4,6 +4,15 @@
 ; 480..57f local and 580..67f received shots, 16 records of 16 bytes.
 ; Session resets preserve the native player, render backups and serial latch.
 combat_clear:
+.if V8
+    mov r0,#0
+    str r0,[r4,#0x88]
+    str r0,[r4,#0x8c]
+    str r0,[r4,#0x90]
+    str r0,[r4,#0x94]
+    str r0,[r4,#0x98]
+    str r0,[r4,#0x9c]
+.endif
     add r0,r4,#0x64
     mov r1,#0
     mov r2,#8
@@ -44,12 +53,24 @@ combat_schedule:
     ldr r2,[r4,#0x74]
     orr r1,r1,r2,lsl #4
     eor r2,r1,#63
+.if V8
+    ; Repeat the six bits for sentinel HP, complement for practice and guest.
+    cmp r0,#1
+    ldreq r3,[r4,#0x88]
+    cmpeq r3,#1
+    moveq r2,r1
+.endif
     orr r1,r1,r2,lsl #6
     orr r1,r1,#0x7000
     strh r1,[r4,#28]
     mov r0,#4
     b combat_scheduled
 combat_find:
+.if V8
+    bl sentinel_schedule
+    cmp r0,#4
+    beq combat_scheduled
+.endif
     ldr r5,[r4,#0x68]
     add r6,r4,#0x480
     mov r7,#16
@@ -115,6 +136,10 @@ combat_receive:
     ldr r5,[r4,#0x64]
     str r0,[r4,#0x64]
     mov r0,r8,lsr #12
+.if V8
+    cmp r0,#4
+    beq sentinel_receive
+.endif
     cmp r0,#7
     beq combat_report
     cmp r0,#6
@@ -201,8 +226,22 @@ combat_report:
     mov r1,r8,lsr #6
     and r1,r1,#63
     eor r1,r1,r0
+.if V8
+    mov r6,#0
+    cmp r1,#0
+    bne sentinel_check_normal
+    ldr r5,[r4,#8]
+    cmp r5,#0x11
+    bne combat_return
+    mov r6,#1
+    b sentinel_checked
+sentinel_check_normal:
+.endif
     cmp r1,#63
     bne combat_return
+.if V8
+sentinel_checked:
+.endif
     and r1,r0,#15
     cmp r1,#8
     bhi combat_return
@@ -216,6 +255,11 @@ combat_report:
     beq combat_new_round
     cmp r3,r2
     bne combat_new_round
+.if V8
+    ldr r0,[r4,#0x88]
+    cmp r0,r6
+    bne combat_return
+.endif
     ldr r0,[r4,#0x70]
     cmp r0,r1
     bls combat_return
@@ -223,6 +267,10 @@ combat_report:
     bl combat_damage
     b combat_return
 combat_new_round:
+.if V8
+    str r6,[r4,#0x88]
+    bl sentinel_init
+.endif
     str r2,[r4,#0x74]
     str r1,[r4,#0x70]
     mov r0,#0
@@ -258,7 +306,7 @@ combat_damage:
 .ltorg
 
 ; Draw is called after the real player has been restored. Never inject
-; remote visuals into the native projectile array or modify local HP.
+; remote visuals into the native projectile array or treat them as hits.
 combat_draw:
     stmfd sp!,{r4-r11,lr}
     bl link_badge
@@ -277,6 +325,15 @@ combat_draw:
     cmp r0,#4
     bne combat_scan
     ; Select starts a new eight-point practice round. Start+Select still exits.
+.if V8
+    ; L + Select chooses the sentinel.
+    ldr r0,=0x030011e8
+    ldrh r0,[r0]
+    mov r0,r0,lsr #9
+    and r0,r0,#1
+    str r0,[r4,#0x88]
+    bl sentinel_init
+.endif
     ldr r0,[r4,#0x74]
     add r0,r0,#1
     and r0,r0,#3
@@ -290,6 +347,9 @@ combat_draw:
     str r0,[r4,#0x7c]
     str r0,[r4,#0x6c]
 combat_scan:
+.if V8
+    bl sentinel_tick
+.endif
     ; Read the primary native slot only, excluding spread children and trails.
     ; Local record: x,y, kind, direction, dirty, hit, refresh countdown, age.
     ldr r5,=0x03000960
@@ -472,10 +532,17 @@ combat_fx_next:
     mov r7,r7,lsl #3
     mov r8,#4
 combat_spark:
+.if V8
+    ldr r0,[r4,#0x90]
+    mov r1,#1280
+    sub r1,r1,#20
+    tst r8,#1
+.else
     mov r0,#896
     mov r1,#1280
     sub r1,r1,#20
     tst r8,#1
+.endif
     addne r0,r0,r7
     subeq r0,r0,r7
     tst r8,#2
@@ -487,6 +554,14 @@ combat_spark:
     bne combat_spark
     b combat_draw_done
 combat_target:
+.if V8
+    ldr r0,[r4,#0x88]
+    cmp r0,#0
+    beq practice_target
+    bl sentinel_draw
+    b combat_meter
+practice_target:
+.endif
     mov r0,#896
     mov r1,#1280
     sub r1,r1,#20
@@ -494,10 +569,16 @@ combat_target:
     moveq r2,#5
     movne r2,#6
     bl combat_obj
+combat_meter:
     ; Each segment shows two HP, half-filled for odd values.
     mov r6,#0
 combat_bar:
+.if V8
+    ldr r0,[r4,#0x90]
+    sub r0,r0,#48
+.else
     mov r0,#848
+.endif
     add r0,r0,r6,lsl #5
     mov r1,#1168
     cmp r5,#2
@@ -532,7 +613,12 @@ combat_hit:
     bxeq lr
     mov r2,#100
 combat_bounds:
+.if V8
+    ldr r0,[r4,#0x90]
+    sub r0,r9,r0
+.else
     sub r0,r9,#896
+.endif
     cmp r0,#0
     rsbmi r0,r0,#0
     cmp r0,r2
@@ -592,6 +678,12 @@ combat_obj:
     strh r1,[r4]
     mov r0,r0,lsl #23
     mov r0,r0,lsr #23
+.if V8
+    ; Mirror the left wing for the right side.
+    cmp r2,#16
+    orreq r0,r0,#0x1000
+    moveq r2,#13
+.endif
     strh r0,[r4,#2]
     ldr r0,=0xe3ef
     add r0,r0,r2
@@ -600,7 +692,7 @@ combat_obj:
     bx lr
 .ltorg
 
-; Isolated chamber OBJ tiles 1008..1019, OBJ palette 14. Once per room.
+; Isolated chamber OBJ tiles 1008..1019 (through 1022 in v8), OBJ palette 14. Once per room.
 combat_upload:
     stmfd sp!,{r4,lr}
     bl badge_upload
@@ -612,7 +704,11 @@ combat_upload:
     str r0,[r4,#0x84]
     adr r0,combat_tiles
     ldr r1,=0x06017e00
+.if V8
+    mov r2,#120
+.else
     mov r2,#96
+.endif
 combat_tile_loop:
     ldr r3,[r0],#4
     str r3,[r1],#4
@@ -622,6 +718,12 @@ combat_tile_loop:
     stmfd sp!,{r4,lr}
     ldr r4,=0x050003c0
     stmia r4,{r0-r3}
+.if V8
+    ldr r0,=0x7b5b656d
+    ldr r1,=0x109f2810
+    str r0,[r4,#16]
+    str r1,[r4,#20]
+.endif
     ldmfd sp!,{r4,lr}
     bx lr
 .align 2
@@ -641,5 +743,11 @@ combat_tiles:
     .word 0,0,0x00022000,0x00211200,0x00211200,0x00022000,0,0
     .word 0,0x00033000,0x00322300,0x03211230,0x03211230,0x00322300,0x00033000,0
     .word 0,0,0x00044000,0x00411400,0x00411400,0x00044000,0,0
+.if V8
+    ; 1020..1022: wing, armored core, plasma. Tile 1023 is the badge.
+    .word 0x00000660,0x00666986,0x66988986,0x89811960,0x99988600,0x66839600,0x00636000,0x00060000
+    .word 0x00666600,0x06988960,0x69833896,0x68311386,0x68311386,0x69833896,0x06988960,0x00666600
+    .word 0x000aa000,0x00abba00,0x0ab44ba0,0xab4114ba,0xab4114ba,0x0ab44ba0,0x00abba00,0x000aa000
+.endif
     .short 0,0x7fff,0x7fe0,0x7c1f,0x02df,0x2513,0x0c42,0x43ec
 .ltorg

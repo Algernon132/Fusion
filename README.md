@@ -21,6 +21,22 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v8 – Sentinel encounter
+
+Build with `python build.py "<clean ROM>" --version 8`. Launch v8 on **both** sides of mGBA multiplayer. From EXIT press Right, then A on LINK MODE. Once connected, face each other from the starting positions.
+
+- **Player 1 holds L and taps Select** to start or restart the sentinel. Release L to aim straight ahead. Select alone switches back to v7 target practice. Start+Select exits.
+- The drone patrols between the players. When its wings start flashing, jump or roll into Morph Ball to avoid the two plasma bolts. Each volley can cost each player 12 energy once. Damage stops at one energy. Restarting the encounter leaves current player energy intact.
+- Both players can shoot the same eight-point health bar. Use B for one damage or release a charged shot for three. Missiles and nearby bomb blasts deal two. At zero the drone breaks apart and stays down.
+
+This is one scripted Link Mode enemy. Each console checks its own hits and energy. Player 1 owns enemy HP and periodically corrects the guest's patrol clock. A few frames of disagreement are possible, especially near a hit or knockout. The encounter does not synchronize campaign actors, progression or saves.
+
+#### Implementation and checks
+
+- Handshake 0x5d01–03. Host sentinel reports repeat the six payload bits in the v7 check field. Practice and guest damage retain the complemented field. Phase words carry prefix 0100, two folded check bits, the two-bit round and an eight-bit clock. Once locked, corrections outside ±6 ticks are ignored until timeout. Auxiliary packets cannot keep the partner connected.
+- The arena uses additional IWRAM 0x03006088–0x0300609f, OBJ tiles 1020–1022 and OBJ palette 14 entries 8–11. Only the local current energy halfword at 0x03001310 takes plasma damage. No new hooks.
+- Run `python -m unittest discover -s tests` and, after a local build, `sh tests/run_linked_v6.sh 8`. The linked suite checks the v7 practice sequence, patrol positions, rendered wings and bolts, separate player damage, a jump dodge, both players' hits, shared knockout, reconnection and save integrity.
+
 ### v7 – Remote projectiles and shared target practice
 
 Build with `python build.py "<clean ROM>" --version 7`. Start the same v7 build on both players and enter Link Mode as in v6. The green check means the partner is connected. Remote weapons work without activating the target.
