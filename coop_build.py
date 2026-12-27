@@ -5,6 +5,9 @@ from pathlib import Path
 from keystone import Ks, KS_ARCH_ARM, KS_MODE_ARM
 ADDR=0x087A0000
 CAVE=0x258568
+V5_EXT_ADDR=0x087A1000
+V5_EXT_OFFSET=V5_EXT_ADDR-0x08000000
+V5_EXT_CAPACITY=0x8000
 HOOKS=[
     (0x9e5d4,"menu_init"),
     (0x9e6bc,"menu_input"),
@@ -49,13 +52,125 @@ def validate_v4_layout(records, rom_size):
         raise ValueError(f"Missing v4 write at {min(expected):#x}")
 
 
-def assemble():
+def validate_v5_layout(records, rom_size):
+    extension = [(offset, data) for offset, data in records
+                 if offset == V5_EXT_OFFSET]
+    if len(extension) != 1 or not 0 < len(extension[0][1]) <= V5_EXT_CAPACITY:
+        raise ValueError("Invalid v5 extension reservation")
+    if V5_EXT_OFFSET + len(extension[0][1]) > rom_size:
+        raise ValueError("V5 extension exceeds the supported ROM")
+    validate_v4_layout(
+        [(offset, data) for offset, data in records
+         if offset != V5_EXT_OFFSET],
+        rom_size,
+    )
+
+
+def _v5_base_source(source):
+    start = source.index("; V4_LINK_POLL_BEGIN")
+    end = source.index("; V4_LINK_POLL_END", start)
+    source = (
+        source[:start]
+        + "link_poll:\n    ldr ip, =0x%08x\n    bx ip\n" % V5_EXT_ADDR
+        + source[end + len("; V4_LINK_POLL_END"):]
+    )
+    early_start = source.index("early_poll:")
+    early_end = source.index("early_done:", early_start)
+    if "    bl link_poll" not in source[early_start:early_end]:
+        raise ValueError("Missing v4 early link poll")
+    draw_poll = "draw_poll:\n    bl link_poll\n"
+    if source.count(draw_poll) != 1:
+        raise ValueError("Missing v4 draw-hook link poll")
+    # The serial flag is only visible before the game's IRQ path clears it, so
+    # v5 polls once per frame at the early tick and never from the draw hook.
+    source = source.replace(draw_poll, draw_poll, 1)
+    render_gate = (
+        "    ldr r0,[r4,#12]\n"
+        "    cmp r0,#0\n"
+        "    beq draw_poll"
+    )
+    if render_gate not in source:
+        raise ValueError("Missing remote render timeout gate")
+    source = source.replace(
+        render_gate,
+        render_gate + "\n"
+        "    ldr r1,[r4,#0x40]\n"
+        "    cmp r1,#0\n"
+        "    beq draw_poll",
+        1,
+    )
+    remote_state = (
+        "    ldrh r6,[r4,#40]\n"
+        "    ldrh r7,[r4,#42]\n"
+        "    ldrh r8,[r4,#44]"
+    )
+    if remote_state not in source:
+        raise ValueError("Missing remote render state")
+    source = source.replace(remote_state, remote_state + "\n    bl smooth_remote", 1)
+    source += """
+smooth_remote:
+    mov r0,r6,lsl #20
+    mov r0,r0,lsr #20
+    mov r1,r7,lsl #21
+    mov r1,r1,lsr #21
+    ldr r2,[r4,#0x50]
+    ldr r3,[r4,#0x54]
+    ldr r10,[r4,#0x58]
+    cmp r10,#0
+    beq smooth_remote_init
+    sub r10,r0,r2
+    cmp r10,#0
+    beq smooth_remote_x_done
+    movgt r10,r10,lsr #1
+    movlt r10,r10,asr #1
+    cmp r10,#0
+    moveq r10,#1
+    add r2,r2,r10
+smooth_remote_x_done:
+    sub r10,r1,r3
+    cmp r10,#0
+    beq smooth_remote_y_done
+    movgt r10,r10,lsr #1
+    movlt r10,r10,asr #1
+    cmp r10,#0
+    moveq r10,#1
+    add r3,r3,r10
+smooth_remote_y_done:
+    b smooth_remote_store
+smooth_remote_init:
+    mov r2,r0
+    mov r3,r1
+    mov r10,#1
+    str r10,[r4,#0x58]
+smooth_remote_store:
+    str r2,[r4,#0x50]
+    str r3,[r4,#0x54]
+    mov r6,r6,lsr #12
+    mov r6,r6,lsl #12
+    orr r6,r6,r2
+    mov r7,r7,lsr #11
+    mov r7,r7,lsl #11
+    orr r7,r7,r3
+    bx lr
+"""
+    return source
+
+
+def assemble(version=4):
+    if version not in (4, 5):
+        raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
+    if version == 5:
+        source = _v5_base_source(source)
     source="\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
     source+="\n.align 4\n.word 0x434F4F34, "+", ".join(label for _,label in HOOKS)+", link_poll"+"\n.ltorg\n"
     code=bytes(Ks(KS_ARCH_ARM,KS_MODE_ARM).asm(source,ADDR)[0])
     marker=code.rindex(struct.pack("<I",0x434F4F34))
+    if version == 5:
+        if len(code) > 0xB50:
+            raise ValueError("V5 base runtime exceeds the reviewed code reservation")
+        code += b"\xff" * (0xB50 - len(code))
     addresses=struct.unpack_from("<"+"I"*len(HOOKS),code,marker+4)
     cave=bytearray()
     records=[]
@@ -69,4 +184,9 @@ def assemble():
         records.append((offset,struct.pack("<HH",0xf000|((delta>>12)&2047),0xf800|((delta>>1)&2047))))
         cave+=bytes.fromhex("004b1847")+struct.pack("<I",target)
     records.extend([(CAVE,bytes(cave)),(ADDR-0x08000000,code)])
+    if version == 5:
+        link_source = Path(__file__).with_name("coop_v5.s").read_text()
+        link_source = "\n".join(line.split(";")[0] for line in link_source.splitlines())
+        link_code = bytes(Ks(KS_ARCH_ARM, KS_MODE_ARM).asm(link_source, V5_EXT_ADDR)[0])
+        records.append((V5_EXT_OFFSET, link_code))
     return records

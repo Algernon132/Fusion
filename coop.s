@@ -297,6 +297,7 @@ copy_words:
 ; and a checksum. Sender freezes a snapshot for all four transfers.
 ; 10 tx index, 14 rx index, 18..1f tx, 20..27 staging,
 ; 28..2f committed remote, 30 graphics-ready flag.
+; V4_LINK_POLL_BEGIN
 link_poll:
     stmfd sp!, {r4-r8,lr}
     ldr r4,=0x03006000
@@ -489,6 +490,7 @@ serial_done:
     ldmfd sp!,{r4-r8,lr}
     bx lr
 .ltorg
+; V4_LINK_POLL_END
 
 draw_hook:
     stmfd sp!, {r4-r11,lr}

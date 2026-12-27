@@ -55,10 +55,11 @@ def inspect_wire(window, sender):
     return {"tags": tags, "no_data": no_data, "consecutive_same_tag": repeated}
 
 
-def summarize(samples, start, end, sender):
+def summarize(samples, start, end, sender, coordinate_quantum=1):
     window = [row for row in samples if start <= row["frame"] < end]
     if (sender not in (0, 1) or end <= start
-            or [row["frame"] for row in window] != list(range(start, end))):
+            or [row["frame"] for row in window] != list(range(start, end))
+            or type(coordinate_quantum) is not int or coordinate_quantum < 1):
         raise ValueError("incomplete window or invalid sender")
     receiver = 1 - sender
     seen = {}
@@ -66,7 +67,7 @@ def summarize(samples, start, end, sender):
     previous_source = None
     source_changes = 0
     for row in window:
-        source = row["local"][sender]
+        source = row["local"][sender] // coordinate_quantum * coordinate_quantum
         if source != previous_source:
             if previous_source is not None:
                 source_changes += 1
@@ -92,6 +93,7 @@ def summarize(samples, start, end, sender):
     timers = [row["timer"][receiver] for row in window]
     return {
         "frames": len(window),
+        "coordinate_quantum": coordinate_quantum,
         "completed_exchanges": count,
         "exchanges_per_frame": count / len(window),
         "sampled_source_changes": source_changes,
@@ -115,11 +117,15 @@ def summarize(samples, start, end, sender):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=Path, help="private metrics file from the linked runner")
+    parser.add_argument(
+        "--coordinate-quantum", type=int, default=1,
+        help="floor positions to this many native coordinate units before matching",
+    )
     args = parser.parse_args()
     samples = read_samples(args.trace)
     print(json.dumps({
-        "host_movement": summarize(samples, 360, 420, 0),
-        "guest_movement": summarize(samples, 420, 480, 1),
+        "host_movement": summarize(samples, 360, 420, 0, args.coordinate_quantum),
+        "guest_movement": summarize(samples, 420, 480, 1, args.coordinate_quantum),
     }, indent=2))
 
 

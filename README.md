@@ -21,6 +21,12 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v5 – Experimental compact transport (not default)
+
+Build with `python build.py "<clean ROM>" --version 5`. v5 keeps the v4 room and replaces the link layer with a ROM-resident extension (`coop_v5.s`, placed at `0x087A1000`): 16-bit HELLO/READY/WELCOME handshake tokens, two-word 8-unit quantized poses with sequence bits, a 60-poll timeout, stale-state rejection, and render-side smoothing. The lost-HELLO and guest minor-version handshake defects are fixed in `link_protocol.py`.
+
+Verified in the linked mGBA 0.10.5 harness (`-DCOOP_V5`, emulator only): link establishment, reciprocal movement, timeout, rejoin and unchanged saves. In the 60-frame movement window (host/guest) matched quantized remote changes rose from 8/1 (v4, PR #21) to 13/3 with no unmatched changes, and sampled delay is 2–3 frames (host) and 2–5 (guest). Still 2 exchanges per frame; single-start cadence was attempted but the serial flag must be consumed at the early tick (the game's IRQ path clears it before the draw hook), so both poll sites remain. Not verified: visuals, hardware, desktop emulators, synchronized enemies.
+
 ### v4 – Native-engine co-op room
 
 - Link Mode is a new selectable item beside EXIT on the existing SAMUS DATA screen. Navigate down to EXIT, then right to LINK MODE and press A.

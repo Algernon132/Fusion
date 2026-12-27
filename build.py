@@ -19,7 +19,7 @@ def patch_records(version):
     ]
     if version == 1:
         return records
-    if version not in (2, 3, 4):
+    if version not in (2, 3, 4, 5):
         raise ValueError("Unknown release")
     # Intro dispatcher hook. Check Start and select the normal final state.
     intro = bytes.fromhex("""
@@ -39,7 +39,7 @@ def patch_records(version):
         (0x79ED40, beams),
     ]
 
-    if version in (3, 4):
+    if version in (3, 4, 5):
         # Charge only. Preserve normal Wide Beam unlock.
         records[1] = (0x28D2B6, bytes([1]))
         index = next(i for i, (a, _) in enumerate(records) if a == 0x79ED40)
@@ -52,9 +52,14 @@ def patch_records(version):
         else:
             # Use native handler call hook rather than v2 beam entry hook.
             records = [(a, d) for a, d in records if a not in (0xDD24,0x79ED40)]
-            from coop_build import assemble, validate_v4_layout
-            records += assemble()
-            validate_v4_layout(records, BASE_SIZE)
+            from coop_build import (
+                assemble, validate_v4_layout, validate_v5_layout,
+            )
+            records += assemble(version)
+            if version == 4:
+                validate_v4_layout(records, BASE_SIZE)
+            else:
+                validate_v5_layout(records, BASE_SIZE)
     return records
 
 def make_ips(records):
@@ -66,6 +71,10 @@ def make_ips(records):
 def apply_records(base, records):
     if len(base) != BASE_SIZE or hashlib.sha1(base).hexdigest() != BASE_SHA1:
         raise ValueError("Input ROM must match the supported clean US revision (see README).")
+    from coop_build import V5_EXT_OFFSET
+    for offset, data in records:
+        if offset == V5_EXT_OFFSET and base[offset:offset+len(data)] != b"\xff" * len(data):
+            raise ValueError("V5 extension range is not erased in the clean ROM.")
     result = bytearray(base)
     for offset, data in records:
         result[offset:offset+len(data)] = data
@@ -74,7 +83,7 @@ def apply_records(base, records):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path, help="Clean local US ROM")
-    parser.add_argument("--version", choices=(1, 2, 3, 4), type=int, default=4)
+    parser.add_argument("--version", choices=(1, 2, 3, 4, 5), type=int, default=4)
     parser.add_argument("--out", type=Path, default=Path("dist"))
     args = parser.parse_args()
     records = patch_records(args.version)
