@@ -12,8 +12,8 @@ checks in [ROADMAP.md](../ROADMAP.md).
 | Tier | Scope and evidence | Current status and limits |
 | --- | --- | --- |
 | ROM-independent | `python -m unittest discover -s tests -v`; also run with `python -O`. CI runs both on Linux and Windows with Python 3.10 and 3.12. | The suite tests patch layout/digests, modeled v3/v4 SIO, native hook wrappers and the unintegrated F03 reference model. It does not execute a clean game or prove real-link behavior. CI results are per commit, not assumed here. |
-| Private build | Verify the clean US 8 MiB input's SHA-1 against `build.py`, then build v4 and compare outputs with the [F01 guide](../tests/README.md). | The F01 guide records a historical successful build. This F14 checkout had no configured or local input; no new ROM build was performed. |
-| Linked emulator | Run the pinned F01 two-core mGBA procedure on a private build, recording emulator version, revision and results. | F01 recorded a scripted mGBA 0.10.5 pass for its listed revision and scenarios. It is not a visual, full-campaign, unplug or hardware test. Repeat on the candidate build. |
+| Private build | Verify the clean US 8 MiB input's SHA-1 against `build.py`, then build v4 and compare outputs with the [F01 guide](../tests/README.md). | A private input and v4 build matched the F01 digests at `00c7bb4ee6c973f3aebc4888b9569af9529a420e`; see the run record below. |
+| Linked emulator | Run the pinned F01 two-core mGBA procedure on a private build, recording emulator version, revision and results. | The scripted mGBA 0.10.5 run passed at `00c7bb4ee6c973f3aebc4888b9569af9529a420e`. It is not a visual, full-campaign, unplug or hardware test. Repeat on the candidate build. |
 | Desktop visual/input | Follow the F01 desktop checklist with two linked instances and separate saves. | Not established by the scripted core test. Record per-step results and controller bindings. |
 | Physical hardware | Record both devices, cartridges, cable, build, setup and scenarios. | No physical-link result is established. Do not equate emulator timing or compatibility with hardware. |
 
@@ -21,6 +21,19 @@ CI must not use a game image, BIOS, save, game-derived asset or secret.
 Never upload those files or patched builds as CI artifacts. The no-ROM
 suite assembles original patch source and uses synthetic data; it is not
 a substitute for local build and linked testing.
+
+### F14 baseline run, 2026-12-27
+
+At commit `00c7bb4ee6c973f3aebc4888b9569af9529a420e`, Windows Python
+3.12.2 verified the supplied input's size and SHA-1, all ten native hook
+call targets, and both v4 build digests against the F01 guide. The input
+SHA-1 also matched after the build. The pinned linked-core runner passed
+under WSL2 Ubuntu 22.04.3, GCC 11.4.0, CMake 3.22.1 and mGBA 0.10.5:
+story start, menu, room, reciprocal movement, guest exit/timeout,
+rejoin, title and both save comparisons. This was scripted core execution,
+not a desktop visual/controller test, cable-unplug test, full campaign,
+performance measurement or physical-hardware validation. The Windows and
+Linux CI matrix also passed on this commit. No game files were uploaded.
 
 ## Regression matrix
 
