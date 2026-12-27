@@ -62,6 +62,8 @@ Initial proof of concept. Energy and missile capacity changes and doubled recove
 - `coop.s` and `coop_build.py` contain the v4 native engine hooks and serial snapshots.
 - `link_protocol.py` and `docs/link-protocol.md` are an unintegrated vNext
   protocol proposal/reference model; they do not change the v4 runtime.
+- `docs/qa-matrix.md` tracks evidence tiers, regression scenarios and
+  unmeasured resource gates; ROM-independent tests also run in CI.
 - `tests/test_coop.py` exercises the compiled v4 protocol against two modeled SIO endpoints.
 - `link_mode.s` contains the ARM-state startup selector, test room, hardware serial protocol and sprite drawing.
 - `link_build.py` assembles the code and includes an original bitmap font.

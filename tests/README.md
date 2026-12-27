@@ -94,6 +94,27 @@ Expect four reciprocal-position messages and a final PASS on stderr.
 Any failed assertion, build error or timeout is a failed run. This
 interruption tests guest exit and re-entry, not unplugging a cable.
 
+### Windows with WSL2
+
+The same runner was exercised on Windows with WSL2 Ubuntu 22.04.3, GCC
+11.4.0 and CMake 3.22.1. Install the Linux prerequisites listed above
+and run from a checkout accessible to WSL. In PowerShell, set the path
+for the current process to your own local input; the builder accepts the
+path as an argument and does not read the environment variable itself.
+
+```powershell
+$env:FUSION_ROM_PATH = 'C:\path\to\your\clean.gba'
+$env:PYTHONPATH = '.'
+python tests\check_v4_calls.py $env:FUSION_ROM_PATH
+python build.py $env:FUSION_ROM_PATH --version 4
+python -c "import pathlib, subprocess, sys; script=pathlib.Path(r'tests\run_linked_v4.sh').read_bytes().replace(b'\r\n', b'\n'); sys.exit(subprocess.run(['wsl', '--exec', 'sh'], input=script).returncode)"
+```
+
+The last command sends the checked-in runner to WSL with LF line endings;
+it uses the current checkout and its private `dist` output. Compare the
+hashes printed by the builder with the table above. This does not verify
+visuals, actual controller bindings or physical hardware.
+
 ## Desktop smoke checklist
 
 1. Record OS, exact mGBA Qt build, BIOS setting, commit, both ROM hashes,
