@@ -7,8 +7,9 @@ case "${1:-6}" in
     8) rom=dist/Fusion-Overdrive-v8.gba; mode=-DCOOP_V8 ;;
     9) rom=dist/Fusion-Overdrive-v9.gba; mode=-DCOOP_V9 ;;
     10) rom=dist/Fusion-Overdrive-v10.gba; mode=-DCOOP_V10 ;;
+    12) rom=dist/Fusion-Overdrive-v12.gba; mode=-DCOOP_V12 ;;
     11) rom=dist/Fusion-Overdrive-v11.gba; mode=-DCOOP_V11 ;;
-    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11]' >&2; exit 2 ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12]' >&2; exit 2 ;;
 esac
 stress=
 if [ "${2:-}" = stress ]; then

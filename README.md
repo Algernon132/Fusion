@@ -21,6 +21,19 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v12 – First Navigation Room
+
+Build with `python build.py "<clean ROM>" --version 12`. Use v12 on both consoles. From EXIT press Right and choose LINK MODE. The original starting equipment and intro skip carry over from v11.
+
+- Player 1 leads both players left from the ship. At the first tall shaft, climb to the upper left or hold Select + Up to use the shortcut. Continue left through the upper hallway and across the bottom of the next shaft.
+- Both players dock automatically on their first visit to the Navigation Room. Advance the original Quarantine Bay briefing with A on **each** console. The partner is hidden during the briefing. An amber indicator while waiting is expected. Player 1 can leave after both consoles finish and reconnect.
+- Go left into the west shaft or right to backtrack. From the west shaft use the lower right door. Returning through the Navigation Room does not force another docking. Use Select + Down in the first tall shaft for the return shortcut. Start + Select exits during gameplay.
+- Seven rooms are connected, in Main Deck order 0, 3, 6, 7, 18, 16, 20. The route stops in the west shaft. The Quarantine Bay itself, further exits, shared enemy damage, inventory and campaign saves remain outside this build.
+
+The room report uses the last three route indices. Only the Navigation Room allows a self-target (6,6), indicating local completion. The local stage at IWRAM 0x030060e4 tracks first docking, console pose and return to control for this session. The game runs its native dialogue on each side. No event or save data is copied between players.
+
+Run `python -m unittest discover -s tests` and `sh tests/run_linked_v6.sh 12` after building. The input test delays P2's A presses, attempts to leave early, visits the west shaft, backtracks to the ship and compares both story saves. It uses the shaft shortcuts.
+
 ### v11 – Original starting equipment and remote Power Beam
 
 Build with `python build.py "<clean ROM>" --version 11` and load v11 on both sides. Use the same Link Mode menu, ship start and four-room route as v10 below. Link Mode still skips the intro. In story mode Start still skips the opening.

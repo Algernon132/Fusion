@@ -14,9 +14,15 @@
 .else
 .if V10
 .if V11
+.if V12
+.equ HELLO,0x5f21
+.equ READY,0x5f22
+.equ WELCOME,0x5f23
+.else
 .equ HELLO,0x5f11
 .equ READY,0x5f12
 .equ WELCOME,0x5f13
+.endif
 .else
 .equ HELLO,0x5f01
 .equ READY,0x5f02
