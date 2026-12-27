@@ -11,7 +11,8 @@ def read_samples(path):
         for line in source:
             row = json.loads(line)
             if not isinstance(row, dict) or set(row) != {
-                    "frame", "completed", "local", "remote", "tx_pose", "tx_y", "timer"}:
+                    "frame", "completed", "local", "remote", "tx_pose", "tx_y",
+                    "timer", "wire"}:
                 raise ValueError("invalid metrics record")
             if (type(row["frame"]) is not int or type(row["completed"]) is not int
                     or row["completed"] < 0):
@@ -22,12 +23,36 @@ def read_samples(path):
                         or any(type(value) is not int or not 0 <= value < limit
                                for value in row[key])):
                     raise ValueError(f"invalid {key} values")
+            if (not isinstance(row["wire"], list) or len(row["wire"]) != row["completed"]
+                    or any(not isinstance(pair, list) or len(pair) != 2
+                           or any(type(word) is not int or not 0 <= word <= 0xffff
+                                  for word in pair) for pair in row["wire"])):
+                raise ValueError("invalid wire observations")
             if samples and row["frame"] != samples[-1]["frame"] + 1:
                 raise ValueError("frames must be contiguous and increasing")
             samples.append(row)
     if [row["frame"] for row in samples] != list(range(360, 480)):
         raise ValueError("expected exactly frames 360 through 479")
     return samples
+
+
+def inspect_wire(window, sender):
+    """Count tags on the emulated wire without inferring which words were polled."""
+    tags = [0, 0, 0, 0]
+    no_data = repeated = 0
+    previous = None
+    for row in window:
+        for pair in row["wire"]:
+            word = pair[sender]
+            if word == 0xffff:
+                no_data += 1
+                previous = None
+                continue
+            tag = word >> 14
+            tags[tag] += 1
+            repeated += tag == previous
+            previous = tag
+    return {"tags": tags, "no_data": no_data, "consecutive_same_tag": repeated}
 
 
 def summarize(samples, start, end, sender):
@@ -76,6 +101,7 @@ def summarize(samples, start, end, sender):
         "sampled_source_tx_y_rejected": sum(
             row["tx_y"][sender] >= 0x600 for row in window),
         "sampled_receiver_timer_range": [min(timers), max(timers)],
+        "observed_sender_wire": inspect_wire(window, sender),
         "matched_remote_changes": len(delays),
         "unmatched_remote_changes": unmatched,
         "sampled_delay_frames": {

@@ -111,7 +111,10 @@ It reports each 60-frame movement-and-settling interval separately.
 
 The exchange count observes the host mGBA lockstep callback after the
 multiplayer transfer returns to idle and the host finishes; it is not
-a count of accepted game snapshots or useful payload bytes. Position
+a count of accepted game snapshots or useful payload bytes. The captured
+wire words are summarized by tag and consecutive repeated tags, not
+decoded as accepted packets: the game can poll less often than transfers
+finish. Position
 delay is the difference between the first sampled local X and the first
 subsequent sampled peer committed X with the same value. Only unambiguous
 values seen in the window count. Samples may miss intermediate values or

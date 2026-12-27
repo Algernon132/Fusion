@@ -14,6 +14,9 @@ static int blocked[2], credit;
 static color_t video[2][240 * 160];
 static unsigned completedTransfers;
 static bool transferFinishing;
+static bool recordTransfers, transferOverflow;
+static unsigned frameWordCount;
+static uint16_t frameWords[64][2];
 
 // Two-node, single-threaded scheduler. The host grants cycles to the guest.
 // A mode change (including title reset) must release both waiting cores.
@@ -22,6 +25,15 @@ static bool wake(struct mLockstep *l, unsigned mask) {
         nodes[0].transferFinished && nodes[0].mode == SIO_MULTI &&
         nodes[1].mode == SIO_MULTI) {
         ++completedTransfers;
+        if (recordTransfers) {
+            if (frameWordCount < 64) {
+                frameWords[frameWordCount][0] = linkBus.multiRecv[0];
+                frameWords[frameWordCount][1] = linkBus.multiRecv[1];
+                ++frameWordCount;
+            } else {
+                transferOverflow = true;
+            }
+        }
         transferFinishing = false;
     }
     blocked[0] = 0;
@@ -204,18 +216,26 @@ int main(int argc, char **argv) {
             for (int i = 0; i < 2; i++)
                 CHECK(!H(i, 0x6000) && !R(i, 0x6004));
         unsigned beforeTransfers = completedTransfers;
+        recordTransfers = metrics && frame >= 360 && frame < 480;
+        frameWordCount = 0;
+        transferOverflow = false;
         advance();
-        if (metrics && frame >= 360 && frame < 480) {
+        if (recordTransfers) {
+            CHECK(!transferOverflow && frameWordCount == completedTransfers - beforeTransfers);
             CHECK(fprintf(metrics,
                           "{\"frame\":%d,\"completed\":%u,\"local\":[%u,%u],"
                           "\"remote\":[%u,%u],\"tx_pose\":[%u,%u],"
-                          "\"tx_y\":[%u,%u],\"timer\":[%u,%u]}\n",
+                          "\"tx_y\":[%u,%u],\"timer\":[%u,%u],\"wire\":[",
                           frame, completedTransfers - beforeTransfers,
                           H(0, 0x125a), H(1, 0x125a),
                           H(0, 0x6028) & 0xfff, H(1, 0x6028) & 0xfff,
                           H(0, 0x601c) & 63, H(1, 0x601c) & 63,
                           H(0, 0x601a) & 0x7ff, H(1, 0x601a) & 0x7ff,
                           R(0, 0x600c), R(1, 0x600c)) > 0);
+            for (unsigned i = 0; i < frameWordCount; i++)
+                CHECK(fprintf(metrics, "%s[%u,%u]", i ? "," : "",
+                              frameWords[i][0], frameWords[i][1]) > 0);
+            CHECK(fputs("]}\n", metrics) >= 0);
         }
     }
     if (metrics)

@@ -3,13 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from link_metrics import read_samples, summarize
+from link_metrics import inspect_wire, read_samples, summarize
 
 
 def row(frame, source, remote, completed=2):
     return {"frame": frame, "completed": completed,
             "local": [source, 100], "remote": [100, remote],
-            "tx_pose": [1, 1], "tx_y": [100, 100], "timer": [120, 120]}
+            "tx_pose": [1, 1], "tx_y": [100, 100], "timer": [120, 120],
+            "wire": [[0xffff, 0xffff]] * completed}
 
 
 class LinkMetricsTests(unittest.TestCase):
@@ -67,10 +68,23 @@ class LinkMetricsTests(unittest.TestCase):
             path.write_text("".join(json.dumps(item) + "\n" for item in samples))
             with self.assertRaises(ValueError):
                 read_samples(path)
+            samples[2]["completed"] = 2
+            samples[2]["wire"] = [[0, 0]]
+            path.write_text("".join(json.dumps(item) + "\n" for item in samples))
+            with self.assertRaises(ValueError):
+                read_samples(path)
 
     def test_incomplete_window_rejected(self):
         with self.assertRaises(ValueError):
             summarize([row(0, 10, 10)], 0, 2, 0)
+
+    def test_wire_counts_tags_and_repeats_without_decoding_packets(self):
+        sample = row(0, 10, 10, completed=7)
+        sample["wire"] = [[0, value] for value in
+                          [0xffff, 0x123, 0x456, 0x4000, 0x8000, 0xffff, 0x8001]]
+        counts = inspect_wire([sample], 1)
+        self.assertEqual(counts, {"tags": [2, 1, 2, 0], "no_data": 2,
+                                  "consecutive_same_tag": 1})
 
 
 if __name__ == "__main__":
