@@ -12,11 +12,14 @@ case "${1:-6}" in
 esac
 stress=
 if [ "${2:-}" = stress ]; then
-    [ "$1" = 8 ] || { echo "stress requires v8" >&2; exit 2; }
+    case "$1" in
+        8|11) monitor=tests/stress_v$1.py ;;
+        *) echo "stress requires v8 or v11" >&2; exit 2 ;;
+    esac
     shift 2
     stress=-DCOOP_STRESS
 elif [ "$#" -gt 1 ]; then
-    echo 'Usage: sh tests/run_linked_v6.sh 8 stress [--seed N --offset N --frames N]' >&2
+    echo 'Usage: sh tests/run_linked_v6.sh [8|11] stress [options]' >&2
     exit 2
 fi
 test -r "$rom"
@@ -33,7 +36,7 @@ cc $stress "$mode" -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIREC
     -I"$src/include" -I"$work/build/include" tests/linked_v6.c \
     "$work/build/libmgba.a" -lm -pthread -o "$work/linked"
 if [ -n "$stress" ]; then
-    python tests/stress_v8.py "$work/linked" "$rom" "$@"
+    python "$monitor" "$work/linked" "$rom" "$@"
     exit 0
 fi
 # Vary guest phase before attaching. Never park an awake core at VBlank.

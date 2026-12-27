@@ -13,7 +13,7 @@ python build.py /private/clean.gba --version 8
 sh tests/run_linked_v6.sh 8 stress > dist/soak.json
 sh tests/run_linked_v6.sh 8 stress --seed 8002 --offset 288 --frames 18000 > dist/skew.json
 sh tests/run_linked_v6.sh 8 stress --seed 8003 --offset 0 --frames 21600 > dist/aligned.json
-# Separate hot-attach probe. Check the known failure below.
+# Separate hot-attach probe. Compare with --raw-detach to reproduce #27.
 sh tests/run_linked_v6.sh 8 stress --detach > dist/detach.json
 ```
 
@@ -61,20 +61,23 @@ and missing save confirmation. Timing is machine-dependent.
 | Memory and sprites | Sample shadow OAM count (limit 128), current SP in 03006800–03008000 and zero tail 03006680–030067FF. These observations cannot catch all transient writes, IRQ stack depth or per-scanline overflow. |
 | Performance | Report median, p95, p99 and maximum process CPU microseconds for advancing both cores, plus run wall time. This measures host cost, not hardware frame budgets. |
 
-## Hot-attach probe and known limitation
+## Hot-attach probe and negative control
 
 With `--detach`, halfway through the run the guest link driver is removed
 for 150 steps. Both cores continue independently. A fresh guest driver
 then joins the existing coordinator without writing game memory or SIO
-registers. The test waits 180 steps for automatic recovery, then has P2
+registers. The harness now checks for a missing guest mode notification
+after attach and uses the [same guarded refresh as v11](stress_v11.md).
+Use `--raw-detach` instead of `--detach` to disable the refresh and
+reproduce the original failure. The test waits 180 steps for automatic recovery, then has P2
 exit and re-enter even if automatic recovery failed. Times in `cable` are
 relative to removal. A successful fallback does not erase the failure.
 
-On v8 at 149ca60, seeds 8001 and 8002 with the lengths and offsets above
+Before the harness fix on v8 at 149ca60, seeds 8001 and 8002 with the lengths and offsets above
 both produced `cable.automatic`. Both timers had expired by ages 30 and
 32 respectively. Just before P2 exited at age 330, SIOCNT was 0x6003 on
 P1 and 0x601f on P2. The host ready bit was clear. Both reconnected at
-age 632 and both save comparisons passed in each test. This may be a
-driver mode notification issue in this emulator setup. Desktop windows,
-hardware unplugging and the root cause remain unverified. Track on
-[issue #6](https://github.com/Algernon132/Fusion/issues/6).
+age 632 and both save comparisons passed in each test. With the refresh,
+both seeds reconnected automatically at age 159, before the manual
+fallback. No ROM changes were required. Desktop and hardware behavior
+remain unverified. Track on [issue #6](https://github.com/Algernon132/Fusion/issues/6).

@@ -174,6 +174,10 @@ def reduce_trace(stream, length, exit_code, detach=False):
             w = len(Sample._fields)
             pair = Sample(*fields[4:4+w]), Sample(*fields[4+w:])
             monitor.step(*fields[:4], pair)
+        elif line.startswith("MODE,"):
+            host, guest, known, refreshed = map(int, line.split(",")[1:])
+            monitor.cable.update(host_mode=host, guest_mode=guest, host_view=known,
+                                 refreshed=bool(refreshed))
         elif line.startswith("SIO,"):
             monitor.cable["siocnt_before_guest_exit"] = [hex(int(x)) for x in line.split(",")[1:]]
         elif line.strip() == "SAVES_OK":
@@ -193,14 +197,17 @@ def main():
     parser.add_argument("--seed", type=int, default=8001)
     parser.add_argument("--frames", type=int, default=14400)
     parser.add_argument("--offset", type=int, default=42)
-    parser.add_argument("--detach", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--detach", action="store_true")
+    modes.add_argument("--raw-detach", action="store_true")
     args = parser.parse_args()
+    args.detach = args.detach or args.raw_detach
     if not (0 < args.seed < 2**32 and 10800 <= args.frames <= 108000 and 0 <= args.offset < 300):
         parser.error("seed 1..4294967295, frames 10800..108000, offset 0..299")
     if hashlib.sha256(args.rom.read_bytes()).hexdigest() != ROM_SHA:
         parser.error("expected the pinned v8 GBA digest")
     command = [args.runner, args.rom, str(args.offset), "-1", str(args.frames),
-               str(args.seed), str(int(args.detach))]
+               str(args.seed), str(2 if args.raw_detach else int(args.detach))]
     start = time.monotonic()
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stream:
         try:
@@ -214,7 +221,8 @@ def main():
             result = reduce_trace(stream, args.frames, code, args.detach)
         except (TypeError, ValueError) as error:
             result = dict(passed=False, failures={"trace": str(error)[:120]})
-    result.update(detach=args.detach, schema=1, mgba="0.11.0", version=8, sha256=ROM_SHA, seed=args.seed,
+    result.update(raw_detach=args.raw_detach, detach=args.detach, schema=1,
+                  mgba="0.11.0", version=8, sha256=ROM_SHA, seed=args.seed,
                   offset=args.offset, frames=args.frames, wall_seconds=round(elapsed, 3))
     print(json.dumps(result, sort_keys=True, indent=2))
     raise SystemExit(0 if result["passed"] else 1)

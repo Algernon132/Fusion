@@ -128,34 +128,7 @@ static void observe(int i, unsigned buttons) {
         fprintf(stderr, ",%d", values[j]);
 }
 
-// Remove only the guest's peripheral. Its core and the host keep running.
-// Do not write either game's serial registers or synthesize a ready bit.
-static void cableStep(int age, unsigned input[2]) {
-    if (!age) {
-        c[1]->setPeripheral(c[1], mPERIPH_GBA_LINK_PORT, NULL);
-        GBASIOLockstepCoordinatorDetach(&bus, &nodes[1]);
-    }
-    if (age == 150) {
-        blocked[1] = 0;
-        memset(&nodes[1], 0, sizeof(nodes[1]));
-        GBASIOLockstepDriverCreate(&nodes[1], &users[1]);
-        GBASIOLockstepCoordinatorAttach(&bus, &nodes[1]);
-        c[1]->setPeripheral(c[1], mPERIPH_GBA_LINK_PORT, &nodes[1].d);
-    }
-    if (age >= 0 && age < 150) {
-        // Without lockstep, stop each core separately at its frame boundary.
-        for (int i = 0; i < 2; ++i) {
-            c[i]->setKeys(c[i], input[i]);
-            unsigned limit = 2000000;
-            while (c[i]->frameCounter(c[i]) <= (unsigned)frame) {
-                CHECK(--limit);
-                c[i]->runLoop(c[i]);
-            }
-        }
-    } else {
-        advanceKeys(input[0], input[1]);
-    }
-}
+#include "link_interrupt.h"
 
 static void soak(void **before, int length, unsigned seed, int detach) {
     rng = seed;
@@ -189,7 +162,7 @@ static void soak(void **before, int length, unsigned seed, int detach) {
             fprintf(stderr, "SIO,%u,%u\n", c[0]->busRead16(c[0], 0x04000128),
                     c[1]->busRead16(c[1], 0x04000128));
         clock_t start = clock();
-        cableStep(cableAge, input);
+        cableStep(cableAge, input, detach == 2);
         long us = (long)((clock() - start) * 1000000.0 / CLOCKS_PER_SEC);
         fprintf(stderr, "S,%d,%d,%d,%ld", t, gap, leaving, us);
         for (int i = 0; i < 2; ++i)
