@@ -13,9 +13,20 @@ python build.py "/path/to/your/clean.gba"
 
 The builder checks the input is exactly 8 MiB and has SHA-1 `ca33f4348c2c05dd330d37b97e2c5a69531dfe87` (US game code AMTE). Other ROM revisions and already-patched ROMs are not supported.
 
-The default release is v3. Outputs are `dist/Fusion-Overdrive-v3.gba` and `dist/Fusion-Overdrive-v3.ips`. Run the GBA file in mGBA or apply the IPS file to the supported clean ROM. Start a new save for initial equipment changes. Use `--version 2` for the previous release, `--version 1` to reproduce the initial proof of concept and `--out` to specify an alternative local output directory.
+The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/Fusion-Overdrive-v4.ips`. Run the GBA file in mGBA or apply the IPS file to the supported clean ROM. Start a new save for initial equipment changes. Use `--version 3` for the standalone arena, `--version 2` for the previous story-only release, `--version 1` to reproduce the initial proof of concept and `--out` to specify an alternative local output directory.
 
 ## Release history
+
+### v4 – Native-engine co-op room
+
+- Link Mode is a new selectable item beside EXIT on the existing SAMUS DATA screen. Navigate down to EXIT, then right to LINK MODE and press A.
+- Both consoles independently load the real Zazabi chamber in Sector 2 (area 2, room 18). The normal room loader, camera, collision, Samus physics, controls, animation and local weapons are used. High Jump, Morph Ball, Bombs, Missiles and Charge Beam are available in the arena.
+- Four tagged serial words transmit a coherent snapshot of world position, facing, weapon selection, pose, animation frame, and arm direction, with a checksum. The remote avatar is drawn through the native Samus graphics and OAM routines using independent graphics tiles and a warm-tinted palette. The local player retains the exact original engine behavior. Remote motion is sampled, not a second physics simulation.
+- The room loads immediately; the partner appears after valid snapshots arrive and disappears after a link timeout. Start+Select returns to the original title sequence without saving. Story slots are not used for Link Mode.
+- Boss and other room actors are intentionally disabled, the room is isolated, and pause is disabled. There is no enemy synchronization, remote projectile rendering, shared damage, progression, or player collision yet. Both participants must use v4. The v3 protocol is incompatible.
+- The original cinematic skip and story-mode starting equipment changes remain; Wide Beam is not granted early.
+
+**Verification:** mGBA single-instance smoke tests confirmed the native menu, chamber entry, native running/jumping, scrolling, restart to title, and the story path through intro skip. SRAM dumps before and after the co-op session were identical. Injected valid remote snapshots rendered a second native avatar with its own palette alongside the controllable player. Unicorn tests execute the compiled v4 packet routine in two modeled endpoints, including checksum rejection, disconnect, and reconnect. Actual two-instance mGBA link interoperability has not been tested for v4.
 
 ### v3 – Link arena prototype
 
@@ -44,6 +55,8 @@ Initial proof of concept. Energy and missile capacity changes and doubled recove
 ## Development
 
 - `build.py` contains release-specific patch records and the local ROM/IPS builder.
+- `coop.s` and `coop_build.py` contain the v4 native engine hooks and serial snapshots.
+- `tests/test_coop.py` exercises the compiled v4 protocol against two modeled SIO endpoints.
 - `link_mode.s` contains the ARM-state startup selector, test room, hardware serial protocol and sprite drawing.
 - `link_build.py` assembles the code and includes an original bitmap font.
 - `tests/test_build.py` checks record boundaries, rejects incompatible ROMs, and verifies the v2/v3 IPS release checksums.

@@ -19,7 +19,7 @@ def patch_records(version):
     ]
     if version == 1:
         return records
-    if version not in (2, 3):
+    if version not in (2, 3, 4):
         raise ValueError("Unknown release")
     # Intro dispatcher hook. Check Start and select the normal final state.
     intro = bytes.fromhex("""
@@ -39,15 +39,21 @@ def patch_records(version):
         (0x79ED40, beams),
     ]
 
-    if version == 3:
+    if version in (3, 4):
         # Charge only. Preserve normal Wide Beam unlock.
         records[1] = (0x28D2B6, bytes([1]))
         index = next(i for i, (a, _) in enumerate(records) if a == 0x79ED40)
         address, data = records[index]
         data = data.replace(bytes.fromhex("0322"), bytes.fromhex("0122"), 1)
         records[index] = address, data
-        from link_build import assemble
-        records += assemble()
+        if version == 3:
+            from link_build import assemble
+            records += assemble()
+        else:
+            # Use native handler call hook rather than v2 beam entry hook.
+            records = [(a, d) for a, d in records if a not in (0xDD24,0x79ED40)]
+            from coop_build import assemble
+            records += assemble()
     return records
 
 def make_ips(records):
@@ -67,7 +73,7 @@ def apply_records(base, records):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path, help="Clean local US ROM")
-    parser.add_argument("--version", choices=(1, 2, 3), type=int, default=3)
+    parser.add_argument("--version", choices=(1, 2, 3, 4), type=int, default=4)
     parser.add_argument("--out", type=Path, default=Path("dist"))
     args = parser.parse_args()
     records = patch_records(args.version)

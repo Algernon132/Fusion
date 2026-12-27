@@ -15,7 +15,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn(bytes.fromhex("0122"), records[0x79ED40])
 
     def test_records_are_disjoint_and_in_bounds(self):
-        for version in (1, 2, 3):
+        for version in (1, 2, 3, 4):
             used = set()
             for offset, data in patch_records(version):
                 self.assertGreaterEqual(offset, 0)
