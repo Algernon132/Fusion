@@ -161,6 +161,14 @@ init_samus:
     bl active
     cmp r0,#0
     beq init_normal
+.if V10
+    ldr r1,=0x030060c0
+    ldr r0,[r1]
+    cmp r0,#0
+    bne init_normal
+    mov r0,#1
+    str r0,[r1]
+.endif
     call 0x08080531
     ldr r1, =0x03000000
     mov r0,#0
@@ -183,6 +191,18 @@ initial_abilities:
     cmp r0,#0
     beq ability_normal
     ldr r1, =0x03000000
+.if V10
+    mov r0,#0
+    strb r0,[r1,#0x2c]
+    strb r0,[r1,#0x2e]
+    mov r0,#5
+    strb r0,[r1,#0x1b]
+    mov r0,#1
+    strb r0,[r1,#0x1d]
+    ldr r1, =0x03000b87
+    mov r0,#1
+    strb r0,[r1]
+.else
     mov r0,#2
     strb r0,[r1,#0x2c]
     mov r0,#40
@@ -194,6 +214,7 @@ initial_abilities:
     ldr r1, =0x03000b87
     mov r0,#25
     strb r0,[r1]
+.endif
     ldr r1, =0x03001310
     mov r0,#199
     strh r0,[r1]
@@ -230,11 +251,25 @@ room_reset:
     cmp r0,#0
     beq room_reset_done
     ldr r1, =0x03001244
+.if V10
+    ; RoomReset runs for every door. Apply the ship spawn once.
+    ldr r2,=0x030060c0
+    ldr r0,[r2]
+    cmp r0,#1
+    bne room_reset_done
+    mov r0,#2
+    str r0,[r2]
+    mov r0,#1664
+    strh r0,[r1,#0x16]
+    mov r0,#480
+    strh r0,[r1,#0x18]
+.else
     ; Spawn in the verified central arena above the native floor.
     ldr r0, =0x400
     strh r0,[r1,#0x16]
     ldr r0, =0x500
     strh r0,[r1,#0x18]
+.endif
     mov r0,#4
     strb r0,[r1,#1]
     mov r0,#2
@@ -242,10 +277,12 @@ room_reset:
     mov r0,#0
     strb r0,[r1,#0x21]
     strb r0,[r1,#0x22]
+.if V10 == 0
     ldr r1, =0x03000000
     mov r0,#1
     strb r0,[r1,#0x2a]
     strb r0,[r1,#0x2b]
+.endif
 room_reset_done:
     ldmfd sp!, {r4,lr}
     bx lr
@@ -257,10 +294,12 @@ sprite_load:
     bl active
     cmp r0,#0
     beq sprite_load_done
+.if V10 == 0
     ldr r0, =0x03000140
     mov r1,#0
     mov r2,#0x540
     bl zero_words
+.endif
 sprite_load_done:
     ldmfd sp!, {r4,lr}
     bx lr
@@ -299,11 +338,16 @@ early_tick:
     ldr r0,=0x080000c0
     bx r0
 early_poll:
+.if V10 == 0
     ldr r0, =0x03000000
     mov r1,#1
     strb r1,[r0,#0x2a]
     strb r1,[r0,#0x2b]
+.endif
     bl link_poll
+.if V10
+    call 0x087a100c
+.endif
 early_done:
     ldmfd sp!, {r4,lr}
     bx lr
@@ -535,6 +579,11 @@ draw_hook:
     ldr r4,=0x03006000
     mov r0,#0
     str r0,[r4,#48]
+.if V10
+    ldr r1,[r4,#0xd0]
+    cmp r1,#0
+    beq draw_poll
+.endif
     ldr r0,[r4,#12]
     cmp r0,#0
     beq draw_poll
@@ -551,8 +600,13 @@ draw_hook:
     add r0,r0,#128
     cmp r0,#1216
     bhi draw_poll
+.if V10
+    mov r0,r7,lsl #20
+    mov r0,r0,lsr #20
+.else
     mov r0,r7,lsl #21
     mov r0,r0,lsr #21
+.endif
     ldrh r2,[r1,#2]
     sub r0,r0,r2
     add r0,r0,#192
@@ -593,14 +647,23 @@ draw_hook:
     mov r0,r8,lsr #6
     and r0,r0,#127
     strb r0,[r5,#0x22]
+.if V10
+    mov r0,r7,lsr #12
+.else
     mov r0,r7,lsr #11
+.endif
     and r0,r0,#7
     strb r0,[r5,#7]
     mov r0,r6,lsl #20
     mov r0,r0,lsr #20
     strh r0,[r5,#0x16]
+.if V10
+    mov r0,r7,lsl #20
+    mov r0,r0,lsr #20
+.else
     mov r0,r7,lsl #21
     mov r0,r0,lsr #21
+.endif
     strh r0,[r5,#0x18]
     mov r0,#0
     tst r6,#0x2000
@@ -637,8 +700,14 @@ remap_loop:
     cmp r10,r1
     bhs remap_done
     ldrh r2,[r0,#4]
+.if V10
+    ; Avoid the gunship tiles and palettes in the old arena banks.
+    add r2,r2,#0x340
+    eor r2,r2,#0xc000
+.else
     add r2,r2,#0x200
     eor r2,r2,#0x8000
+.endif
     strh r2,[r0,#4]
     add r0,r0,#8
     add r10,r10,#1
@@ -692,7 +761,11 @@ vblank_hook:
     cmp r0,#0
     beq vblank_done
     add r4,r4,#0x340
+.if V10
+    ldr r5,=0x06016800
+.else
     ldr r5,=0x06014000
+.endif
     ldr r6,=gfx_ranges
     mov r7,#6
 gfx_loop:
@@ -732,7 +805,11 @@ gfx_next:
     bne gfx_loop
     ; Distinguish the remote suit with a warmer palette (same art).
     add r0,r4,#64
+.if V10
+    ldr r1,=0x05000380
+.else
     ldr r1,=0x05000300
+.endif
     mov r2,#32
 tint_loop:
     ldrh r3,[r0],#2

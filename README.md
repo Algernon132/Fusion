@@ -21,6 +21,19 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v10 – Main Deck exploration
+
+Build with `python build.py "<clean ROM>" --version 10`. Load the same v10 build in both linked mGBA windows. On each menu, move to EXIT, press Right, then choose LINK MODE with A. Wait for a green check. Both players start at Samus’ ship with Link Mode equipment. The opening story sequence is skipped.
+
+- Player 1 leads. Walk left against the exit to bring both players into the approach corridor. Continue left into the tall shaft. The upper-left exit leads into one more Main Deck hallway. Player 2 can move independently and follows automatically through doors.
+- For quick travel in the shaft, Player 1 can hold Select + Up to take the upper exit or Select + Down to take the lower exit. To return from the upper hallway, go right into the shaft, take the lower-right exit, then go right to the ship.
+- The partner may disappear during room loads. Wait for the link to settle before taking the next door. Press Start + Select on each side to leave.
+- Only these four rooms and the three connections between them are supported. Other exits are closed. Native actors run locally. Shared story events, enemies, items and campaign saves are outside this build. Use v9 for the wave and revive challenge.
+
+The v10 handshake is separate from v9. Room reports carry the current route index and an optional adjacent host destination. The receiver checks the complement and suppresses partner rendering until both peers report the same room. The vertical pose field covers the tall shaft at four-pixel resolution.
+
+Run `python -m unittest discover -s tests` and `sh tests/run_linked_v6.sh 10` after building. The linked test uses the shaft shortcuts, visits both landings, returns to the ship, exits and compares both saves. A full manual climb remains a playtest item.
+
 ### v9 – Three-wave rescue challenge
 
 Build with `python build.py "<clean ROM>" --version 9` and load the same v9 build on both sides of mGBA multiplayer. From EXIT press Right and choose LINK MODE on both screens. Wait for the green check. Face inward.

@@ -4,6 +4,15 @@
 ; 480..57f local and 580..67f received shots, 16 records of 16 bytes.
 ; Session resets preserve the native player, render backups and serial latch.
 combat_clear:
+.if V10
+    mov r0,#0
+    str r0,[r4,#0xc4]
+    str r0,[r4,#0xc8]
+    str r0,[r4,#0xcc]
+    str r0,[r4,#0xd0]
+    str r0,[r4,#0xd4]
+    str r0,[r4,#0xd8]
+.endif
 .if V9
     stmfd sp!,{lr}
     bl wave_leave
@@ -41,6 +50,9 @@ combat_schedule:
     add r0,r0,#1
     and r0,r0,#3
     str r0,[r4,#0x38]
+.if V10
+    b route_schedule
+.endif
     ldr r0,[r4,#0x80]
     cmp r0,#0
     beq combat_find
@@ -109,8 +121,13 @@ combat_pack:
     ldrh r0,[r8]
     mov r0,r0,lsr #3
     ldrh r1,[r8,#2]
+.if V10
+    mov r1,r1,lsr #5
+    ldrb r3,[r8,#5]
+.else
     mov r1,r1,lsr #4
     ldrb r3,[r8,#5]
+.endif
     orr r1,r1,r3,lsl #7
     sub r2,r2,#1
     orr r1,r1,r2,lsl #10
@@ -156,7 +173,11 @@ combat_receive:
     beq sentinel_receive
 .endif
     cmp r0,#7
+.if V10
+    beq route_receive
+.else
     beq combat_report
+.endif
     cmp r0,#6
     beq combat_second
     cmp r8,#0x4000
@@ -187,12 +208,22 @@ combat_second:
     cmp r0,#0xc40
     bhs combat_return
     and r1,r8,#127
+.if V10
+    mov r1,r1,lsl #5
+    cmp r1,#0xb00
+.else
     mov r1,r1,lsl #4
     cmp r1,#0x600
+.endif
     bhs combat_return
     add r0,r0,#4
+.if V10
+    add r1,r1,#16
+    str r0,[r6]
+.else
     add r1,r1,#8
     str r0,[r6]
+.endif
     str r1,[r6,#4]
     mov r7,r8,lsr #10
     add r7,r7,#1
@@ -358,6 +389,11 @@ combat_damage:
 combat_draw:
     stmfd sp!,{r4-r11,lr}
     bl link_badge
+.if V10
+    ldr r0,[r4,#0xd0]
+    cmp r0,#0
+    beq combat_draw_done
+.endif
     ldr r0,[r4,#0x40]
     cmp r0,#0
     beq combat_draw_done
@@ -367,7 +403,11 @@ combat_draw:
     ldr r0,[r4,#8]
     cmp r0,#1
     bne combat_scan
+.if V10
+    b combat_scan
+.else
     ldr r0,=0x030011ec
+.endif
     ldrh r0,[r0]
     and r0,r0,#12
     cmp r0,#4
@@ -441,7 +481,11 @@ combat_live:
     ldrh r10,[r5,#8]
     cmp r9,#0xc40
     bhs combat_absent
+.if V10
+    cmp r10,#0xb00
+.else
     cmp r10,#0x600
+.endif
     bhs combat_absent
     ldrb r0,[r6,#4]
     cmp r0,r8

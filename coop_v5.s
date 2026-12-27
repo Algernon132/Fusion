@@ -12,9 +12,15 @@
 .equ READY,0x5e02
 .equ WELCOME,0x5e03
 .else
+.if V10
+.equ HELLO,0x5f01
+.equ READY,0x5f02
+.equ WELCOME,0x5f03
+.else
 .equ HELLO,0x5d01
 .equ READY,0x5d02
 .equ WELCOME,0x5d03
+.endif
 .endif
 .else
 .equ HELLO,0x5c01
@@ -24,6 +30,9 @@
     b link_poll_v5
     b combat_draw
     b combat_upload
+.if V10
+    b route_tick
+.endif
 .else
 .if V6
 .equ HELLO,0x5b01
@@ -325,8 +334,13 @@ v5_send_pose:
     and r2,r2,#3
     orr r0,r0,r2,lsl #11
     ldrh r1,[r6,#0x18]
+.if V10
+    mov r1,r1,lsr #4
+    and r1,r1,#0xff
+.else
     mov r1,r1,lsr #3
     and r1,r1,#0xff
+.endif
 .if V6
     ; Five bits for a bounded pose/frame combination instead of separate
     ; aim and pose fields. No raw peer frame is passed to the native renderer.
@@ -427,8 +441,13 @@ v5_activate:
     cmp r7,#0
     bxeq lr
     ldrh r0,[r6,#0x16]
+.if V10
+    cmp r0,#1664
+    subeq r0,r0,#128
+.else
     cmp r0,#0x400
     subeq r0,r0,#0x100
+.endif
     strheq r0,[r6,#0x16]
     bx lr
 
@@ -504,7 +523,11 @@ v5_receive_new:
     bhs v5_receive_bad
     and r3,r8,#0xff
     mov r3,r3,lsl #3
+.if V10
+    cmp r3,#0x580
+.else
     cmp r3,#0x600
+.endif
     bhs v5_receive_bad
 .if V6
     mov r3,r8,lsr #8
@@ -541,8 +564,13 @@ v5_receive_new:
     mov r0,r3,lsr #13
     bic r3,r3,#0xe000
     and r1,r8,#0xff
+.if V10
+    mov r1,r1,lsl #4
+    orr r1,r1,r0,lsl #12
+.else
     mov r1,r1,lsl #3
     orr r1,r1,r0,lsl #11
+.endif
     strh r1,[r4,#42]
 .else
     ; Convert Y/aim to the existing draw hook layout. Keep r8 intact
