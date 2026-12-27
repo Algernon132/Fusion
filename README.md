@@ -21,6 +21,23 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v6 – Link Mode playtest
+
+Build with `python build.py "<clean ROM>" --version 6`. Use this build on **both** players. Start fresh instances in mGBA multiplayer, load the same build in each, then navigate down to EXIT and press Right for LINK MODE. The helmet should move beside the label. Press A on each. Start+Select exits to the title.
+
+| Indicator | Meaning |
+| --- | --- |
+| Amber dots | Waiting for valid partner data |
+| Green check | Receiving the partner within the horizontal camera range |
+| Yellow arrow | Partner is offscreen to that side |
+| Red X | Incompatible handshake. Check both builds and restart the session. |
+
+The room and controls are the same as v4. Running, somersaults, jumps, crouching and Morph Ball movement are represented remotely. The five-bit motion field selects a bounded pose and frame combination, with standing aim as fallback. Some transitions, aim while moving, and exact animation timing are simplified. Combat, enemies and shared progression remain outside this build.
+
+Both hooks poll. The early hook starts one exchange per frame. A changed idle SIOMULTI0/1 pair can also signal completion when the native IRQ handler has already cleared serial IF. An unchanged pair with no interrupt cannot refresh the connection. The handshake uses 0x5b01–03 to reject mismatched v5 motion encoding. V6 adds two words to the private scratch area at offsets 0x5c (latched pair) and 0x60 (badge). The room appends at most one extra shadow OAM entry if capacity remains, reserves OBJ tile 1023 and uses OBJ palette 15 entries 1–2. Review those reservations before enabling actors. No new engine hooks.
+
+After building v6, run `sh tests/run_linked_v6.sh` on Linux with curl, CMake, a C compiler and standard tar/core utilities. The script builds the pinned mGBA 0.11.0 core and tests 13 guest clock offsets plus two delayed room entries. It checks the helmet, both suit colors on both screens, positions, offscreen arrows, disconnect, rejoin and unchanged private saves. The phase offsets are emulator loop steps, not video frames. Desktop UI and hardware remain separate checks. The original v4 and v5 builds remain reproducible.
+
 ### v5 – Experimental compact transport (not default)
 
 Build with `python build.py "<clean ROM>" --version 5`. Use the same revision on both peers. The extension at `0x087A1000` uses HELLO/READY/WELCOME tokens, two tagged words per snapshot, 8-unit coordinate steps, render smoothing and a 60-poll timeout. Both hooks check for completion. Only the early tick starts a transfer.
