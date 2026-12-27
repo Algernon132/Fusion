@@ -19,7 +19,7 @@ def patch_records(version):
     ]
     if version == 1:
         return records
-    if version != 2:
+    if version not in (2, 3):
         raise ValueError("Unknown release")
     # Intro dispatcher hook. Check Start and select the normal final state.
     intro = bytes.fromhex("""
@@ -32,12 +32,23 @@ def patch_records(version):
         10b5 0648 817a 0322 1143 8172 044b 9e46
         044b 1847 0024 044b 1847 c046
     """) + words(0x03001310, 0x0879ED55, 0x0800DF59, 0x0800DD2D)
-    return records + [
+    records += [
         (0x87708, bytes.fromhex("00480047") + words(0x0879ED01)),
         (0x79ED00, intro),
         (0xDD24, bytes.fromhex("004b1847") + words(0x0879ED41)),
         (0x79ED40, beams),
     ]
+
+    if version == 3:
+        # Charge only. Preserve normal Wide Beam unlock.
+        records[1] = (0x28D2B6, bytes([1]))
+        index = next(i for i, (a, _) in enumerate(records) if a == 0x79ED40)
+        address, data = records[index]
+        data = data.replace(bytes.fromhex("0322"), bytes.fromhex("0122"), 1)
+        records[index] = address, data
+        from link_build import assemble
+        records += assemble()
+    return records
 
 def make_ips(records):
     result = bytearray(b"PATCH")
@@ -56,7 +67,7 @@ def apply_records(base, records):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path, help="Clean local US ROM")
-    parser.add_argument("--version", choices=(1, 2), type=int, default=2)
+    parser.add_argument("--version", choices=(1, 2, 3), type=int, default=3)
     parser.add_argument("--out", type=Path, default=Path("dist"))
     args = parser.parse_args()
     records = patch_records(args.version)
@@ -64,7 +75,7 @@ def main():
         patched = apply_records(args.rom.read_bytes(), records)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    name = "Fusion-Overdrive" + ("-v2" if args.version == 2 else "")
+    name = "Fusion-Overdrive" + (f"-v{args.version}" if args.version > 1 else "")
     gba = args.out / (name + ".gba")
     ips = args.out / (name + ".ips")
     if gba.resolve() == args.rom.resolve():
