@@ -38,13 +38,17 @@ V4_REGIONS = (
 
 
 def validate_v4_layout(records, rom_size):
+    _validate_layout(records, rom_size, V4_REGIONS)
+
+
+def _validate_layout(records, rom_size, regions):
     """Require exactly one write per reservation before emitting either format."""
     previous_end = 0
-    for start, end in sorted(V4_REGIONS):
+    for start, end in sorted(regions):
         if not previous_end <= start < end <= rom_size:
             raise ValueError(f"Overlapping or out-of-bounds v4 region at {start:#x}")
         previous_end = end
-    expected = dict(V4_REGIONS)
+    expected = dict(regions)
     for offset, data in records:
         if expected.pop(offset, None) != offset + len(data):
             raise ValueError(f"Unexpected, duplicate or resized v4 write at {offset:#x}")
@@ -52,17 +56,21 @@ def validate_v4_layout(records, rom_size):
         raise ValueError(f"Missing v4 write at {min(expected):#x}")
 
 
-def validate_v5_layout(records, rom_size):
+def validate_v5_layout(records, rom_size, *, vanilla_stats=False):
     extension = [(offset, data) for offset, data in records
                  if offset == V5_EXT_OFFSET]
     if len(extension) != 1 or not 0 < len(extension[0][1]) <= V5_EXT_CAPACITY:
         raise ValueError("Invalid v5 extension reservation")
     if V5_EXT_OFFSET + len(extension[0][1]) > rom_size:
         raise ValueError("V5 extension exceeds the supported ROM")
-    validate_v4_layout(
+    regions = V4_REGIONS
+    if vanilla_stats:
+        legacy = {0x123D2, 0x28D2AC, 0x28D2B6}
+        regions = tuple(region for region in regions if region[0] not in legacy)
+    _validate_layout(
         [(offset, data) for offset, data in records
          if offset != V5_EXT_OFFSET],
-        rom_size,
+        rom_size, regions,
     )
 
 
@@ -177,14 +185,14 @@ smooth_remote_store:
 
 
 def assemble(version=4):
-    if version not in (4, 5, 6, 7, 8, 9, 10):
+    if version not in (4, 5, 6, 7, 8, 9, 10, 11):
         raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
     if version >= 5:
         source = _v5_base_source(source)
     if version == 6:
         source += "\n" + Path(__file__).with_name("badge.s").read_text()
-    flags = f".equ V10,{int(version == 10)}\n.equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n"
+    flags = f".equ V11,{int(version == 11)}\n.equ V10,{int(version >= 10)}\n.equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n"
     source=flags+"\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
     poll_labels = ", link_poll, link_prepare" if version >= 5 else ", link_poll"
@@ -217,7 +225,7 @@ def assemble(version=4):
             link_source += "\n.ltorg\n" + Path(__file__).with_name("sentinel.s").read_text()
         if version == 9:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("waves.s").read_text()
-        if version == 10:
+        if version >= 10:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("route.s").read_text()
         link_source = flags + "\n".join(line.split(";")[0] for line in link_source.splitlines())
         link_code = bytes(Ks(KS_ARCH_ARM, KS_MODE_ARM).asm(link_source, V5_EXT_ADDR)[0])

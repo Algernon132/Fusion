@@ -120,6 +120,14 @@ combat_pack:
     beq combat_remove
     ldrh r0,[r8]
     mov r0,r0,lsr #3
+.if V11
+    ; Four-room route fits in eight X bits. Bit 8 carries running speed.
+    ; Keep 511 reserved for removal even at the far edge.
+    ldrb r3,[r8,#10]
+    cmp r3,#0
+    cmpne r0,#255
+    orrlo r0,r0,#256
+.endif
     ldrh r1,[r8,#2]
 .if V10
     mov r1,r1,lsr #5
@@ -204,6 +212,9 @@ combat_second:
     moveq r1,#0
     streq r1,[r6,#12]
     beq combat_return
+.if V11
+    and r0,r0,#255
+.endif
     mov r0,r0,lsl #3
     cmp r0,#0xc40
     bhs combat_return
@@ -218,7 +229,11 @@ combat_second:
     bhs combat_return
     add r0,r0,#4
 .if V10
+.if V11
+    add r1,r1,#8
+.else
     add r1,r1,#16
+.endif
     str r0,[r6]
 .else
     add r1,r1,#8
@@ -239,6 +254,10 @@ combat_second:
     mov r0,r8,lsr #7
     and r0,r0,#7
     mov r1,#24
+.if V11
+    tst r5,#256
+    movne r1,#36
+.endif
     cmp r7,#3
     moveq r1,#15
     cmp r7,#4
@@ -479,7 +498,11 @@ combat_scan_loop:
 combat_live:
     ldrh r9,[r5,#10]
     ldrh r10,[r5,#8]
+.if V11
+    cmp r9,#2048
+.else
     cmp r9,#0xc40
+.endif
     bhs combat_absent
 .if V10
     cmp r10,#0xb00
@@ -503,6 +526,18 @@ combat_refresh:
     bne combat_store
     b combat_dirty
 combat_spawn:
+.if V11
+    ; Horizontal Power Beam inherits run speed at launch.
+    mov r0,#0
+    cmp r8,#1
+    ldrbeq r1,[r5,#16]
+    cmpeq r1,#1
+    ldreq r1,=0x03001245
+    ldrbeq r1,[r1]
+    cmpeq r1,#3
+    moveq r0,#1
+    strb r0,[r6,#10]
+.endif
     mov r0,#0
     strb r0,[r6,#7]
 combat_dirty:
@@ -571,6 +606,13 @@ combat_fx_loop:
     ldrb r2,[r5,#13]
     cmp r2,#4
     beq combat_bomb
+.if V11
+    cmp r2,#1
+    bne combat_other_fx
+    bl native_power_obj
+    b combat_move
+combat_other_fx:
+.endif
     bl combat_obj
     ; Add a directional trail on the last sampled trajectory.
     ldr r0,[r5]
@@ -897,3 +939,82 @@ combat_tiles:
 .endif
     .short 0,0x7fff,0x7fe0,0x7c1f,0x02df,0x2513,0x0c42,0x43ec
 .ltorg
+
+.if V11
+; Use the game's resident beam graphics and OBJ palette 2. This is a
+; render-only object in the receiving camera, never a native damage slot.
+native_power_obj:
+    stmfd sp!,{r4-r8,lr}
+    ldr r3,=0x03001228
+    ldrh ip,[r3]
+    sub r0,r0,ip
+    ldrh ip,[r3,#2]
+    sub r1,r1,ip
+    mov r0,r0,asr #2
+    mov r1,r1,asr #2
+    ldrb r6,[r5,#14]
+    mov r7,#0
+    mov r8,#0
+    ldr r2,=0x2880
+    ldrb r3,[r5,#12]
+    cmp r6,#2
+    bhs power_not_horizontal
+    mov r7,#0x4000
+    cmp r6,#0
+    moveq r8,#0x1000
+    sub r0,r0,#8
+    sub r1,r1,#4
+    tst r3,#4
+    addne r2,r2,#32
+    b power_screen
+power_not_horizontal:
+    cmp r6,#6
+    blo power_diagonal
+    mov r7,#0x8000
+    cmp r6,#7
+    moveq r8,#0x2000
+    sub r0,r0,#4
+    sub r1,r1,#8
+    add r2,r2,#2
+    b power_animation
+power_diagonal:
+    mov r8,#0x4000
+    tst r6,#1
+    orreq r8,r8,#0x1000
+    cmp r6,#4
+    orrhs r8,r8,#0x2000
+    sub r0,r0,#8
+    sub r1,r1,#8
+    add r2,r2,#3
+power_animation:
+    tst r3,#4
+    addne r2,r2,#8
+power_screen:
+    cmn r0,#15
+    blt power_done
+    cmp r0,#240
+    bge power_done
+    cmn r1,#15
+    blt power_done
+    cmp r1,#160
+    bge power_done
+    ldr r3,=0x030011ee
+    ldrb ip,[r3]
+    cmp ip,#120
+    bhs power_done
+    ldr r4,=0x03000de8
+    add r4,r4,ip,lsl #3
+    add ip,ip,#1
+    strb ip,[r3]
+    and r1,r1,#255
+    orr r1,r1,r7
+    strh r1,[r4]
+    mov r0,r0,lsl #23
+    orr r0,r8,r0,lsr #23
+    strh r0,[r4,#2]
+    strh r2,[r4,#4]
+power_done:
+    ldmfd sp!,{r4-r8,lr}
+    bx lr
+.ltorg
+.endif
