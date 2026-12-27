@@ -1,4 +1,4 @@
-// Run with tests/run_linked_v6.sh and a private v6, v7 or v8 build.
+// Run with tests/run_linked_v6.sh and a private v6 through v9 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
@@ -68,11 +68,21 @@ static void seedStory(int i) {
 // Start one copy late to distinguish room entry from serial clock skew.
 static int late = -1;
 // Keep the same movement/reconnection script after the optional combat test.
+#ifdef COOP_V9
+#define COOP_V8
+#include "linked_waves.h"
+#endif
 #ifdef COOP_V8
 #define COOP_V7
 #endif
 
 static int timeline(void) {
+#ifdef COOP_V9
+    if (frame >= WAVE_START + WAVE_LENGTH)
+        return frame - WAVE_LENGTH - 1080;
+    if (frame >= WAVE_START)
+        return 390;
+#endif
 #ifdef COOP_V8
     if (frame >= 1470)
         return frame - 1080;
@@ -87,6 +97,10 @@ static int timeline(void) {
 }
 
 static unsigned keys(int i) {
+#ifdef COOP_V9
+    if (frame >= WAVE_START && frame < WAVE_START + WAVE_LENGTH)
+        return waveKeys(i, frame - WAVE_START);
+#endif
 #ifdef COOP_V8
     if (frame >= 930 && frame < 1470) {
         if (frame == 932)
@@ -294,6 +308,13 @@ int main(int argc, char **argv) {
     }
     for (frame = 0; timeline() < 1300; ++frame) {
         int tick = timeline();
+#ifdef COOP_V9
+        if (frame >= WAVE_START && frame < WAVE_START + WAVE_LENGTH) {
+            checkWaves(frame - WAVE_START);
+            advance();
+            continue;
+        }
+#endif
 #ifdef COOP_V8
         if (frame >= 930 && frame < 1470) {
             checkSentinel();

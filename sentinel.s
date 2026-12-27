@@ -149,6 +149,13 @@ sentinel_move:
     cmp r1, #0x90
     bxhi lr
 ; Test both bolts using absolute distance from the core.
+.if V9
+    stmfd sp!,{lr}
+    bl wave_collision
+    ldmfd sp!,{lr}
+    cmp r0,#0
+    bxeq lr
+.else
     ldrh r1, [r3, #0x16]
     subs r1, r1, r2
     rsbmi r1, r1, #0
@@ -158,6 +165,7 @@ sentinel_move:
     rsbmi r1, r1, #0
     cmp r1, #0x28
     bxhi lr
+.endif
     mov r0, #1
     str r0, [r4, #0x98]
     mov r0, #0xa
@@ -170,11 +178,18 @@ sentinel_move:
     subs r0, r0, #0xc
     movls r0, #1
     strh r0, [r1]
+.if V9
+    b wave_hurt
+.endif
     bx lr
 
 sentinel_draw:
     push {r4-r11, lr}
     ldr r7, [r4, #0x90]
+.if V9
+    mov r5,#0
+sentinel_member:
+.endif
     ldr r8, [r4, #0x8c]
     and r8, r8, #0x7f
     ldr r9, =0x4ec
@@ -196,7 +211,11 @@ sentinel_draw:
     movne r2, #6
     bl combat_obj
     cmp r8, #64
+.if V9
+    blo sentinel_next
+.else
     blo sentinel_done
+.endif
 ; Pulse the warning at both wings, then travel six pixels per frame.
     cmp r8, #96
     subhs r10, r8, #96
@@ -219,6 +238,21 @@ sentinel_bolts:
     mov r2, r11
     bl combat_obj
     ldr r0, [r4, #0x9c]
+.if V9
+sentinel_next:
+    add r5,r5,#1
+    ldr r1,[r4,#0x88]
+    sub r1,r1,#1
+    cmp r5,r1
+    bhs sentinel_members_done
+    ldr r7,[r4,#0x90]
+    cmp r5,#1
+    subeq r7,r7,#224
+    addne r7,r7,#224
+    b sentinel_member
+sentinel_members_done:
+    ldr r0,[r4,#0x9c]
+.endif
     tst r0, #2
     beq sentinel_done
     ldr r3, =0x3001244

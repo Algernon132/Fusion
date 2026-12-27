@@ -4,6 +4,11 @@
 ; 480..57f local and 580..67f received shots, 16 records of 16 bytes.
 ; Session resets preserve the native player, render backups and serial latch.
 combat_clear:
+.if V9
+    stmfd sp!,{lr}
+    bl wave_leave
+    ldmfd sp!,{lr}
+.endif
 .if V8
     mov r0,#0
     str r0,[r4,#0x88]
@@ -52,6 +57,15 @@ combat_schedule:
     ldrne r1,[r4,#0x78]
     ldr r2,[r4,#0x74]
     orr r1,r1,r2,lsl #4
+.if V9
+    ; Include mode and downed state on every absolute report.
+    ldr r2,[r4,#0x88]
+    orr r1,r1,r2,lsl #6
+    ldr r2,[r4,#0xa0]
+    orr r1,r1,r2,lsl #9
+    bl sentinel_check
+    orr r1,r1,r2,lsl #10
+.else
     eor r2,r1,#63
 .if V8
     ; Repeat the six bits for sentinel HP, complement for practice and guest.
@@ -61,6 +75,7 @@ combat_schedule:
     moveq r2,r1
 .endif
     orr r1,r1,r2,lsl #6
+.endif
     orr r1,r1,#0x7000
     strh r1,[r4,#28]
     mov r0,#4
@@ -222,6 +237,25 @@ combat_sign:
 ; 0111 + inverted six-bit payload + two-bit round + absolute four-bit value.
 ; The host owns HP. Guest repeats cumulative damage rather than individual hits.
 combat_report:
+.if V9
+    bic r1,r8,#0xf000
+    bl sentinel_check
+    cmp r2,#0
+    bne combat_return
+    and r1,r8,#15
+    mov r2,r8,lsr #4
+    and r2,r2,#3
+    mov r6,r8,lsr #6
+    and r6,r6,#7
+    cmp r6,#4
+    bhi combat_return
+    mov r0,#8
+    cmp r6,#3
+    addhs r0,r6,r6
+    addhs r0,r0,#4
+    cmp r1,r0
+    bhi combat_return
+.else
     and r0,r8,#63
     mov r1,r8,lsr #6
     and r1,r1,#63
@@ -246,6 +280,7 @@ sentinel_checked:
     cmp r1,#8
     bhi combat_return
     mov r2,r0,lsr #4
+.endif
     ldr r3,[r4,#0x74]
     ldr r5,[r4,#8]
     cmp r5,#1
@@ -260,6 +295,9 @@ sentinel_checked:
     cmp r0,r6
     bne combat_return
 .endif
+.if V9
+    bl wave_peer
+.endif
     ldr r0,[r4,#0x70]
     cmp r0,r1
     bls combat_return
@@ -267,6 +305,10 @@ sentinel_checked:
     bl combat_damage
     b combat_return
 combat_new_round:
+.if V9
+    bl wave_enter
+    bl wave_peer
+.endif
 .if V8
     str r6,[r4,#0x88]
     bl sentinel_init
@@ -282,6 +324,12 @@ combat_new_round:
 combat_guest_report:
     cmp r3,r2
     bne combat_return
+.if V9
+    ldr r0,[r4,#0x88]
+    cmp r0,r6
+    bne combat_return
+    bl wave_peer
+.endif
     ldr r0,[r4,#0x78]
     cmp r1,r0
     bls combat_return
@@ -331,6 +379,15 @@ combat_draw:
     ldrh r0,[r0]
     mov r0,r0,lsr #9
     and r0,r0,#1
+.if V9
+    ldr r1,=0x030011e8
+    ldrh r1,[r1]
+    tst r1,#256
+    movne r0,#2
+    mov r6,r0
+    bl wave_enter
+    mov r0,r6
+.endif
     str r0,[r4,#0x88]
     bl sentinel_init
 .endif
@@ -347,6 +404,9 @@ combat_draw:
     str r0,[r4,#0x7c]
     str r0,[r4,#0x6c]
 combat_scan:
+.if V9
+    bl wave_tick
+.endif
 .if V8
     bl sentinel_tick
 .endif
@@ -517,6 +577,9 @@ combat_fx_next:
     add r5,r5,#16
     subs r6,r6,#1
     bne combat_fx_loop
+.if V9
+    bl wave_hud
+.endif
 
     ldr r5,[r4,#0x70]
     ldr r6,[r4,#0x7c]
@@ -570,12 +633,24 @@ practice_target:
     movne r2,#6
     bl combat_obj
 combat_meter:
+.if V9
+    ; Four, five or six segments for 8, 10 or 12 points.
+    ldr r7,[r4,#0x88]
+    cmp r7,#2
+    movlo r7,#2
+    add r7,r7,#2
+.endif
     ; Each segment shows two HP, half-filled for odd values.
     mov r6,#0
 combat_bar:
 .if V8
     ldr r0,[r4,#0x90]
+.if V9
+    sub r0,r0,r7,lsl #4
+    add r0,r0,#16
+.else
     sub r0,r0,#48
+.endif
 .else
     mov r0,#848
 .endif
@@ -589,7 +664,11 @@ combat_bar:
     bl combat_obj
     sub r5,r5,#2
     add r6,r6,#1
+.if V9
+    cmp r6,r7
+.else
     cmp r6,#4
+.endif
     blo combat_bar
 combat_draw_done:
     ldmfd sp!,{r4-r11,lr}
@@ -599,6 +678,11 @@ combat_draw_done:
 ; World-space target at the mid-point of the two spawn positions.
 ; Only the shooter's live native primary slot can score. One hit per slot life.
 combat_hit:
+.if V9
+    ldr r0,[r4,#0xa0]
+    cmp r0,#0
+    bxne lr
+.endif
     ldr r0,[r4,#0x70]
     cmp r0,#0
     bxeq lr
@@ -616,6 +700,11 @@ combat_bounds:
 .if V8
     ldr r0,[r4,#0x90]
     sub r0,r9,r0
+.if V9
+    stmfd sp!,{lr}
+    bl wave_nearest
+    ldmfd sp!,{lr}
+.endif
 .else
     sub r0,r9,#896
 .endif
@@ -639,8 +728,18 @@ combat_bounds:
     beq combat_damage
     ldr r1,[r4,#0x78]
     add r1,r1,r0
+.if V9
+    ldr r2,[r4,#0x88]
+    cmp r2,#2
+    movlo r2,#2
+    add r2,r2,r2
+    add r2,r2,#4
+    cmp r1,r2
+    movhi r1,r2
+.else
     cmp r1,#8
     movhi r1,#8
+.endif
     str r1,[r4,#0x78]
     mov r1,#0
     str r1,[r4,#0x6c]
@@ -696,6 +795,9 @@ combat_obj:
 combat_upload:
     stmfd sp!,{r4,lr}
     bl badge_upload
+.if V9
+    bl wave_upload
+.endif
     ldmfd sp!,{r4,lr}
     ldr r0,[r4,#0x84]
     cmp r0,#0

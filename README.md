@@ -21,6 +21,23 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v9 – Three-wave rescue challenge
+
+Build with `python build.py "<clean ROM>" --version 9` and load the same v9 build on both sides of mGBA multiplayer. From EXIT press Right and choose LINK MODE on both screens. Wait for the green check. Face inward.
+
+- **Player 1 holds R and taps Select** to start or restart the challenge. Release R to fire beams. L + Select still starts the single sentinel and Select alone returns to practice. Start + Select exits.
+- Each player starts with 36 energy. One, two and then three drones move and fire together. Hit any drone to damage the formation's shared shield of 8, 10 or 12 points. A shot scores once. Jump or use Morph Ball when the wings flash. Even overlapping bolts cost at most 12 energy per volley.
+- **HELP** means a player is down. Move within 24 horizontal pixels and 16 vertical pixels of the red cross's player for 45 continuous gameplay frames. No button is needed. The player returns with 24 energy and about 1.5 seconds of protection. Both down shows **KO**. Restart with R + Select.
+- **CLEAR** gives the team a short break. Entering the next wave restores 12 energy per player, capped at 36. Rescue your teammate before advancing. **WIN** marks a completed challenge. Returning to a previous mode restores pre-challenge arena energy.
+
+This is an isolated Link Mode activity. The drones share a clock and shield. They do not pursue separate targets or die independently. A downed player stays in the native room at one energy with movement and attack inputs suppressed. The displayed rescue progress is estimated separately on each screen. Link delay can briefly affect the indicators.
+
+#### Implementation and checks
+
+- Handshake 0x5e01–03. A 0111 report contains two folded check bits, local down status, three mode bits, two round bits and a four-bit absolute score. The host chooses the wave and shield. The guest reports cumulative damage. Only matching reports in a live session count toward rescue. The small epoch assumes an ordered cable and wraps after four rounds.
+- Additional private IWRAM 0x030060a0–0x030060bb and room-only OBJ tiles 987–1007. No new hooks. The default build stays v4.
+- Run `python -m unittest discover -s tests` and `sh tests/run_linked_v6.sh 9` after building v9. The linked run includes previous practice and sentinel checks, then a guest rescue, victory, second challenge, team KO, restored practice energy, rejoin and unchanged saves.
+
 ### v8 – Sentinel encounter
 
 Build with `python build.py "<clean ROM>" --version 8`. Launch v8 on **both** sides of mGBA multiplayer. From EXIT press Right, then A on LINK MODE. Once connected, face each other from the starting positions.

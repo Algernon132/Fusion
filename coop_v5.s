@@ -7,9 +7,15 @@
 ; Distinct negotiation tokens prevent decoding an old aim as animation.
 .if V7
 .if V8
+.if V9
+.equ HELLO,0x5e01
+.equ READY,0x5e02
+.equ WELCOME,0x5e03
+.else
 .equ HELLO,0x5d01
 .equ READY,0x5d02
 .equ WELCOME,0x5d03
+.endif
 .else
 .equ HELLO,0x5c01
 .equ READY,0x5c02
@@ -398,6 +404,9 @@ v5_send_word:
     ldr r0,=0x6083
     strh r0,[r5,#8]
 v5_done:
+.if V9
+    bl wave_controls
+.endif
     ldmfd sp!,{r4-r8,lr}
     bx lr
 
