@@ -115,6 +115,13 @@ smooth_remote:
     mov r0,r0,lsr #20
     mov r1,r7,lsl #21
     mov r1,r1,lsr #21
+.if V6
+    ; The flat chamber floor is at 0x53f. Restore the dropped low bits
+    ; here only, leaving the received position and air motion unchanged.
+    mov r2,r1,lsr #3
+    cmp r2,#167
+    orreq r1,r1,#7
+.endif
     ldr r2,[r4,#0x50]
     ldr r3,[r4,#0x54]
     ldr r10,[r4,#0x58]
@@ -159,18 +166,21 @@ smooth_remote_store:
 
 
 def assemble(version=4):
-    if version not in (4, 5):
+    if version not in (4, 5, 6):
         raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
-    if version == 5:
+    if version >= 5:
         source = _v5_base_source(source)
-    source="\n".join(line.split(";")[0] for line in source.splitlines())
+    if version == 6:
+        source += "\n" + Path(__file__).with_name("badge.s").read_text()
+    flags = f".equ V6,{int(version == 6)}\n"
+    source=flags+"\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
-    poll_labels = ", link_poll, link_prepare" if version == 5 else ", link_poll"
+    poll_labels = ", link_poll, link_prepare" if version >= 5 else ", link_poll"
     source+="\n.align 4\n.word 0x434F4F34, "+", ".join(label for _,label in HOOKS)+poll_labels+"\n.ltorg\n"
     code=bytes(Ks(KS_ARCH_ARM,KS_MODE_ARM).asm(source,ADDR)[0])
     marker=code.rindex(struct.pack("<I",0x434F4F34))
-    if version == 5:
+    if version >= 5:
         if len(code) > 0xB50:
             raise ValueError("V5 base runtime exceeds the reviewed code reservation")
         code += b"\xff" * (0xB50 - len(code))
@@ -187,9 +197,9 @@ def assemble(version=4):
         records.append((offset,struct.pack("<HH",0xf000|((delta>>12)&2047),0xf800|((delta>>1)&2047))))
         cave+=bytes.fromhex("004b1847")+struct.pack("<I",target)
     records.extend([(CAVE,bytes(cave)),(ADDR-0x08000000,code)])
-    if version == 5:
+    if version >= 5:
         link_source = Path(__file__).with_name("coop_v5.s").read_text()
-        link_source = "\n".join(line.split(";")[0] for line in link_source.splitlines())
+        link_source = flags + "\n".join(line.split(";")[0] for line in link_source.splitlines())
         link_code = bytes(Ks(KS_ARCH_ARM, KS_MODE_ARM).asm(link_source, V5_EXT_ADDR)[0])
         records.append((V5_EXT_OFFSET, link_code))
     return records

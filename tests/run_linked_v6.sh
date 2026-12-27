@@ -1,0 +1,24 @@
+#!/bin/sh
+# From the checkout root. Only public mGBA source is downloaded.
+set -eu
+rom=dist/Fusion-Overdrive-v6.gba
+test -r "$rom"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+src=$work/mgba
+mkdir "$src"
+curl -fsSL https://codeload.github.com/mgba-emu/mgba/tar.gz/refs/tags/0.11.0 -o "$work/mgba.tar.gz"
+echo "0aa766c19087ae34ad23d85889e540c80a459f9de49ea1b76efee160bbb7aadf  $work/mgba.tar.gz" | sha256sum -c -
+tar -xzf "$work/mgba.tar.gz" -C "$src" --strip-components=1
+cmake -S "$src" -B "$work/build" -DLIBMGBA_ONLY=ON -DM_CORE_GB=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/build" --target mgba -j4
+cc -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
+    -I"$src/include" -I"$work/build/include" tests/linked_v6.c \
+    "$work/build/libmgba.a" -lm -pthread -o "$work/linked"
+# Vary guest phase before attaching. Never park an awake core at VBlank.
+for offset in 0 16 42 60 80 105 120 145 175 210 240 265 288; do
+    timeout 120 "$work/linked" "$rom" "$offset" -1 >/dev/null
+done
+for late in 0 1; do
+    timeout 120 "$work/linked" "$rom" 0 "$late" >/dev/null
+done

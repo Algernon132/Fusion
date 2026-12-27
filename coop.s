@@ -40,6 +40,39 @@ menu_label_done:
     tst r7, #9
     bne menu_launch
     tst r7, #0x60
+.if V6
+    bne menu_return_exit
+    ; Native update must still run: it builds and uploads the menu OAM.
+    ; Present EXIT to the old state machine while filtering selection keys.
+    mov r0,#111
+    bl move_helmet
+    mov r8,#5
+    b menu_render
+menu_return_exit:
+    mov r0,#15
+    bl move_helmet
+    mov r8,#4
+    b menu_render
+menu_check_exit:
+    cmp r8, #4
+    bne menu_normal
+    tst r7, #0x10
+    beq menu_normal
+    mov r0,#111
+    bl move_helmet
+    mov r8,#5
+menu_render:
+    mov r0,#4
+    strb r0,[r5,#13]
+    mov r0,#0
+    strh r0,[r6]
+    call 0x0809eab1
+    strh r7,[r6]
+    strb r8,[r5,#13]
+    mov r0,#0
+    ldmfd sp!,{r4-r8,lr}
+    bx lr
+.else
     beq menu_idle
     mov r0, #4
     strb r0, [r5,#13]
@@ -59,6 +92,7 @@ menu_idle:
     mov r0,#0
     ldmfd sp!,{r4-r8,lr}
     bx lr
+.endif
 menu_normal:
     call 0x0809eab1
     ldmfd sp!, {r4-r8,lr}
@@ -628,6 +662,9 @@ remap_done:
     strh r0,[r11]
 draw_poll:
     bl link_poll
+.if V6
+    bl link_badge
+.endif
 draw_done:
     ldmfd sp!,{r4-r11,lr}
     bx lr
@@ -640,6 +677,9 @@ vblank_hook:
     cmp r0,#0
     beq vblank_done
     ldr r4,=0x03006000
+.if V6
+    bl badge_upload
+.endif
     ldr r0,[r4,#48]
     cmp r0,#0
     beq vblank_done
@@ -654,8 +694,18 @@ gfx_loop:
     add r0,r4,r0
     ldrh r2,[r0,#4]
     ldr r0,[r0]
+.if V6
+    cmp r2,#2
+    blo gfx_next
+    tst r2,#1
+    bne gfx_next
+    add r3,r0,r2
+    cmp r3,#0x08800000
+    bhi gfx_next
+.else
     cmp r2,#0
     beq gfx_next
+.endif
     cmp r2,#0x400
     bhi gfx_next
     cmp r0,#0x08000000

@@ -1,4 +1,4 @@
-"""Exercise the compiled v5 SIO transport on two modeled ARM7 endpoints."""
+"""Exercise the compiled v5 and v6 SIO transport on two modeled ARM7 endpoints."""
 
 import struct
 import unittest
@@ -15,15 +15,24 @@ IF = IO + 0x202
 SIOCNT = IO + 0x128
 SEND = IO + 0x12A
 STOP = 0x03007000
-RECORDS = dict(assemble(5))
-BASE_CODE = RECORDS[ADDR - 0x08000000]
-EXT_CODE = RECORDS[V5_EXT_ADDR - 0x08000000]
-MARKER = BASE_CODE.rindex(struct.pack("<I", 0x434F4F34))
-POLL, PREPARE = struct.unpack_from("<II", BASE_CODE, MARKER + 4 + 4 * len(HOOKS))
+
+
+def runtime(version):
+    records = dict(assemble(version))
+    base = records[ADDR - 0x08000000]
+    ext = records[V5_EXT_ADDR - 0x08000000]
+    marker = base.rindex(struct.pack("<I", 0x434F4F34))
+    poll, prepare = struct.unpack_from("<II", base, marker + 4 + 4 * len(HOOKS))
+    return base, ext, poll, prepare
+
+
+V5 = runtime(5)
+V6 = runtime(6)
 
 
 class Endpoint:
-    def __init__(self, role):
+    def __init__(self, role, code=V5):
+        base, extension, self.entry, self.prepare = code
         self.role = role
         self.u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         for address, size in (
@@ -33,8 +42,8 @@ class Endpoint:
             (IO, 0x1000),
         ):
             self.u.mem_map(address, size)
-        self.u.mem_write(ADDR, BASE_CODE)
-        self.u.mem_write(V5_EXT_ADDR, EXT_CODE)
+        self.u.mem_write(ADDR, base)
+        self.u.mem_write(V5_EXT_ADDR, extension)
         self.u.reg_write(UC_ARM_REG_SP, 0x03007E00)
         self.configured = False
         self.clear_if = False
@@ -71,7 +80,7 @@ class Endpoint:
         if address == SIOCNT and value & 0x80:
             self.started = True
 
-    def poll(self, attached, completed, entry=POLL):
+    def poll(self, attached, completed, entry=None):
         self.started = False
         if self.configured:
             status = 0x6003 | (8 if attached else 0)
@@ -82,7 +91,7 @@ class Endpoint:
             self.set16(SIOCNT, 0)
         self.set16(IF, 0x80 if completed else 0)
         self.u.reg_write(UC_ARM_REG_LR, STOP)
-        self.u.emu_start(entry, STOP, count=50000)
+        self.u.emu_start(entry or self.entry, STOP, count=50000)
         if self.u.reg_read(UC_ARM_REG_PC) != STOP:
             raise AssertionError("v5 link poll did not return")
         self.configured = self.get16(SIOCNT) & 0x7000 == 0x6000
@@ -101,9 +110,9 @@ class Endpoint:
 
 
 class Cable:
-    def __init__(self):
-        self.host = Endpoint(0)
-        self.guest = Endpoint(1)
+    def __init__(self, code=V5):
+        self.host = Endpoint(0, code)
+        self.guest = Endpoint(1, code)
         self.completed = [False, False]
         self.slots = [0xFFFF, 0xFFFF]
 
@@ -173,7 +182,7 @@ class CooperativeV5Tests(unittest.TestCase):
     def test_draw_consumes_completion_without_starting_transfer(self):
         host = self.active_cable().host
         host.set16(IO + 0x122, 0x8000)
-        host.poll(True, True, PREPARE)
+        host.poll(True, True, host.prepare)
         self.assertFalse(host.started)
         self.assertEqual(host.get32(STATE + 20), 1)
         host.poll(True, False)
@@ -271,6 +280,62 @@ class CooperativeV5Tests(unittest.TestCase):
         for _ in range(20):
             cable.tick()
         self.assertEqual((cable.host.session_state, cable.guest.session_state), (4, 4))
+
+
+class CooperativeV6Tests(unittest.TestCase):
+    def test_latched_words_survive_cleared_interrupts(self):
+        for side in (0, 1, None):
+            with self.subTest(side=side):
+                cable = Cable(V6)
+                for _ in range(24):
+                    if side is None:
+                        cable.completed = [False, False]
+                    else:
+                        cable.completed[side] = False
+                    cable.tick()
+                for peer, x in ((cable.host, 0x300), (cable.guest, 0x400)):
+                    self.assertEqual(peer.session_state, 4)
+                    self.assertEqual(peer.remote[0] & 4095, x)
+                    # Connected status with frozen registers is not activity.
+                    for _ in range(61):
+                        peer.poll(True, False)
+                    self.assertEqual(peer.session_state, 1)
+                    self.assertEqual(peer.remote, (0, 0, 0))
+
+    def test_mixed_versions_never_render_each_other(self):
+        cable = Cable(V6)
+        cable.guest = Endpoint(1, V5)
+        for _ in range(20):
+            cable.tick()
+        for peer in (cable.host, cable.guest):
+            self.assertEqual(peer.session_state, 5)
+            self.assertEqual(peer.get32(STATE + 0x40), 0)
+
+    def test_native_motion_and_safe_fallback(self):
+        cable = Cable(V6)
+        guest = cable.guest
+        samples = [(0, 0, 0, 0), (4, 4, 4, 2), (7, 1, 7, 1),
+                   (13, 0, 13, 0), (32, 127, 0, 0), (3, 255, 3, 0)]
+        samples += [(pose, f, pose, f) for pose, count in ((3, 10), (11, 8))
+                    for f in range(count)]
+        samples += [(14, f, 14, f & 6) for f in range(8)]
+        for pose, frame, expected_pose, expected_frame in samples:
+            guest.u.mem_write(SAMUS + 1, bytes([pose]))
+            guest.u.mem_write(SAMUS + 0x22, bytes([frame]))
+            for _ in range(8):
+                cable.tick()
+            self.assertEqual(cable.host.remote[2], expected_pose | (expected_frame << 6))
+
+    def test_standing_aim_and_facing_are_independent(self):
+        cable = Cable(V6)
+        cable.guest.u.mem_write(SAMUS + 1, bytes([0]))
+        for aim in range(6):
+            cable.guest.u.mem_write(SAMUS + 7, bytes([aim]))
+            cable.guest.set16(SAMUS + 0x12, 0x20 if aim & 1 else 0x10)
+            for _ in range(8):
+                cable.tick()
+            x, y, pose = cable.host.remote
+            self.assertEqual((x >> 12, y >> 11, pose), (aim & 1, aim, 0))
 
 
 if __name__ == "__main__":

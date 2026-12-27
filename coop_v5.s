@@ -4,6 +4,16 @@
 ; 50/54 smoothed render coordinates,
 ; 58 smoothing-initialized flag.
 ; States: 1 HELLO, 2 READY, 3 WELCOME, 4 ACTIVE, 5 INCOMPATIBLE.
+; Distinct negotiation tokens prevent decoding an old aim as animation.
+.if V6
+.equ HELLO,0x5b01
+.equ READY,0x5b02
+.equ WELCOME,0x5b03
+.else
+.equ HELLO,0x5a01
+.equ READY,0x5a02
+.equ WELCOME,0x5a03
+.endif
 link_poll_v5:
     stmfd sp!,{r4-r8,lr}
     ldr r4,=0x03006000
@@ -30,6 +40,11 @@ link_poll_v5:
     str r0,[r4,#0x40]
     str r0,[r4,#0x48]
     str r0,[r4,#0x58]
+.if V6
+    ; 5c holds the last latched SIOMULTI0/1 pair. Seed before first poll.
+    ldr r0,[r5]
+    str r0,[r4,#0x5c]
+.endif
     mov r0,#1
     str r0,[r4,#0x34]
     mov r0,#0x80
@@ -41,11 +56,34 @@ v5_configured:
     cmp r1,#0
     subne r1,r1,#1
     str r1,[r4,#12]
+.if V6
+    ; Serial IF can be acknowledged by the native IRQ handler between
+    ; hooks. A changed latched pair also proves a transfer completed.
+    ; Never sample a busy link or count a quiet register twice.
+    tst r0,#0x80
+    bne v5_send
+    ldrh r1,[r5,#0xe2]
+    ldr r2,[r5]
+    tst r1,#0x80
+    bne v5_ack
+    tst r0,#8
+    beq v5_send
+    ldr r1,[r4,#0x5c]
+    cmp r1,r2
+    beq v5_send
+    b v5_latched
+v5_ack:
+    mov r1,#0x80
+    strh r1,[r5,#0xe2]
+v5_latched:
+    str r2,[r4,#0x5c]
+.else
     ldrh r1,[r5,#0xe2]
     tst r1,#0x80
     beq v5_send
     mov r1,#0x80
     strh r1,[r5,#0xe2]
+.endif
     tst r0,#0x40
     bne v5_serial_error
     and r7,r0,#0x30
@@ -90,13 +128,13 @@ v5_data_active_check:
     b v5_send
 
 v5_peer_protocol:
-    ldr r2,=0x5a01
+    ldr r2,=HELLO
     cmp r8,r2
     beq v5_peer_hello
-    ldr r2,=0x5a02
+    ldr r2,=READY
     cmp r8,r2
     beq v5_peer_ready
-    ldr r2,=0x5a03
+    ldr r2,=WELCOME
     cmp r8,r2
     beq v5_peer_welcome
     bl v5_reset_session
@@ -209,11 +247,11 @@ v5_check_busy:
     cmp r1,#4
     beq v5_send_pose
     cmp r1,#1
-    ldreq r2,=0x5a01
+    ldreq r2,=HELLO
     cmp r1,#2
-    ldreq r2,=0x5a02
+    ldreq r2,=READY
     cmp r1,#3
-    ldreq r2,=0x5a03
+    ldreq r2,=WELCOME
     cmp r1,#5
     ldreq r2,=0x5aff
     b v5_send_word
@@ -238,6 +276,37 @@ v5_send_pose:
     ldrh r1,[r6,#0x18]
     mov r1,r1,lsr #3
     and r1,r1,#0xff
+.if V6
+    ; Five bits for a bounded pose/frame combination instead of separate
+    ; aim and pose fields. No raw peer frame is passed to the native renderer.
+    ldrb r2,[r6,#7]
+    cmp r2,#5
+    movhi r2,#1
+    ldrb r3,[r6,#1]
+    ldrb ip,[r6,#0x22]
+    cmp r3,#3
+    bne v6_not_run
+    cmp ip,#9
+    movhi ip,#0
+    add r2,ip,#6
+v6_not_run:
+    cmp r3,#11
+    andeq r2,ip,#7
+    addeq r2,r2,#16
+    cmp r3,#4
+    moveq r2,#24
+    cmp r3,#10
+    moveq r2,#24
+    cmp r3,#7
+    moveq r2,#25
+    cmp r3,#13
+    moveq r2,#26
+    cmp r3,#14
+    andeq r2,ip,#6
+    moveq r2,r2,lsr #1
+    addeq r2,r2,#27
+    orr r1,r1,r2,lsl #8
+.else
     ldrb r2,[r6,#7]
     and r2,r2,#7
     orr r1,r1,r2,lsl #8
@@ -246,6 +315,7 @@ v5_send_pose:
     ldrb r2,[r6,#1]
     cmp r2,#3
     orrls r1,r1,r2,lsl #11
+.endif
     ldr r2,[r4,#0x38]
     and r2,r2,#1
     orr r1,r1,r2,lsl #13
@@ -373,10 +443,17 @@ v5_receive_new:
     mov r3,r3,lsl #3
     cmp r3,#0x600
     bhs v5_receive_bad
+.if V6
+    mov r3,r8,lsr #8
+    and r3,r3,#31
+    cmp r3,#31
+    beq v5_receive_bad
+.else
     mov r3,r8,lsr #8
     and r3,r3,#7
     cmp r3,#5
     bhi v5_receive_bad
+.endif
     mov r3,#0
     str r3,[r4,#20]
     mov r3,#1
@@ -391,6 +468,20 @@ v5_receive_new:
     tst r3,#2
     orrne r2,r2,#0x2000
     strh r2,[r4,#40]
+.if V6
+    ; Table entries pack aim into bits 13..15 above pose/frame.
+    mov r3,r8,lsr #8
+    and r3,r3,#31
+    adr r0,v6_motion
+    add r0,r0,r3,lsl #1
+    ldrh r3,[r0]
+    mov r0,r3,lsr #13
+    bic r3,r3,#0xe000
+    and r1,r8,#0xff
+    mov r1,r1,lsl #3
+    orr r1,r1,r0,lsl #11
+    strh r1,[r4,#42]
+.else
     ; Convert Y/aim to the existing draw hook layout. Keep r8 intact
     ; until pose extraction. Frame zero is valid for every compact pose.
     and r3,r8,#0xff
@@ -400,6 +491,7 @@ v5_receive_new:
     strh r3,[r4,#42]
     mov r3,r8,lsr #11
     and r3,r3,#3
+.endif
     strh r3,[r4,#44]
     mov r3,#60
     str r3,[r4,#12]
@@ -408,3 +500,14 @@ v5_receive_bad:
     mov r0,#0
     str r0,[r4,#20]
     bx lr
+.if V6
+.align 2
+v6_motion:
+    ; 0..5 standing with native aim, 6..15 running, 16..23 somersault
+    .short 0,0x2000,0x4000,0x6000,0x8000,0xa000
+    .short 3,67,131,195,259,323,387,451,515,579
+    .short 0x200b,0x204b,0x208b,0x20cb,0x210b,0x214b,0x218b,0x21cb
+    ; 24 jump, 25 crouch, 26 stationary ball, 27..30 rolling ball
+    .short 0x2084,0x2047,13,14,142,270,398
+.align 2
+.endif
