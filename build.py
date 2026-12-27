@@ -1,0 +1,79 @@
+"""Build Overdrive releases from a locally supplied, verified US ROM."""
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+
+BASE_SHA1 = "ca33f4348c2c05dd330d37b97e2c5a69531dfe87"
+BASE_SIZE = 8 * 1024 * 1024
+
+def words(*values):
+    return struct.pack("<" + "I" * len(values), *values)
+
+def patch_records(version):
+    # Offsets are relative to the ROM file, not the GBA memory map.
+    records = [
+        (0x28D2AC, struct.pack("<4H", 199, 199, 30, 30)),
+        (0x28D2B6, bytes([3])),
+        (0x123D2, bytes.fromhex("c00b")),  # Double energy recovery.
+    ]
+    if version == 1:
+        return records
+    if version != 2:
+        raise ValueError("Unknown release")
+    # Intro dispatcher hook. Check Start and select the normal final state.
+    intro = bytes.fromhex("""
+        f0b5 0027 0848 0022 0849 0988 0823 1942
+        06d0 0188 0029 03d0 0c21 0180 0449 0a80
+        044b 1847 c046 c046
+    """) + words(0x03000BE0, 0x030011EC, 0x03001692, 0x08087711)
+    # Gameplay entry hook. OR Charge/Wide flags without clearing later upgrades.
+    beams = bytes.fromhex("""
+        10b5 0648 817a 0322 1143 8172 044b 9e46
+        044b 1847 0024 044b 1847 c046
+    """) + words(0x03001310, 0x0879ED55, 0x0800DF59, 0x0800DD2D)
+    return records + [
+        (0x87708, bytes.fromhex("00480047") + words(0x0879ED01)),
+        (0x79ED00, intro),
+        (0xDD24, bytes.fromhex("004b1847") + words(0x0879ED41)),
+        (0x79ED40, beams),
+    ]
+
+def make_ips(records):
+    result = bytearray(b"PATCH")
+    for offset, data in records:
+        result += offset.to_bytes(3, "big") + len(data).to_bytes(2, "big") + data
+    return bytes(result + b"EOF")
+
+def apply_records(base, records):
+    if len(base) != BASE_SIZE or hashlib.sha1(base).hexdigest() != BASE_SHA1:
+        raise ValueError("Input ROM must match the supported clean US revision (see README).")
+    result = bytearray(base)
+    for offset, data in records:
+        result[offset:offset+len(data)] = data
+    return bytes(result)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path, help="Clean local US ROM")
+    parser.add_argument("--version", choices=(1, 2), type=int, default=2)
+    parser.add_argument("--out", type=Path, default=Path("dist"))
+    args = parser.parse_args()
+    records = patch_records(args.version)
+    try:
+        patched = apply_records(args.rom.read_bytes(), records)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    name = "Fusion-Overdrive" + ("-v2" if args.version == 2 else "")
+    gba = args.out / (name + ".gba")
+    ips = args.out / (name + ".ips")
+    if gba.resolve() == args.rom.resolve():
+        parser.error("Output would overwrite the input ROM")
+    args.out.mkdir(parents=True, exist_ok=True)
+    gba.write_bytes(patched)
+    ips.write_bytes(make_ips(records))
+    print(gba, hashlib.sha256(patched).hexdigest())
+    print(ips, hashlib.sha256(ips.read_bytes()).hexdigest())
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,20 @@
+# Local ROMs, saves, test output and generated builds
+*.[gG][bB][aA]
+*.gb
+*.rom
+*.bin
+*.bios
+*.sav
+*.srm
+*.state*
+*.ss*
+*.zip
+*.7z
+*.raw
+/upload/
+/roms/
+/dist/
+/build/
+__pycache__/
+*.py[cod]
+.venv/
