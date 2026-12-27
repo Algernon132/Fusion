@@ -8,19 +8,32 @@ case "${1:-6}" in
     9) rom=dist/Fusion-Overdrive-v9.gba; mode=-DCOOP_V9 ;;
     *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9]' >&2; exit 2 ;;
 esac
+stress=
+if [ "${2:-}" = stress ]; then
+    [ "$1" = 8 ] || { echo "stress requires v8" >&2; exit 2; }
+    shift 2
+    stress=-DCOOP_STRESS
+elif [ "$#" -gt 1 ]; then
+    echo 'Usage: sh tests/run_linked_v6.sh 8 stress [--seed N --offset N --frames N]' >&2
+    exit 2
+fi
 test -r "$rom"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 src=$work/mgba
 mkdir "$src"
 curl -fsSL https://codeload.github.com/mgba-emu/mgba/tar.gz/refs/tags/0.11.0 -o "$work/mgba.tar.gz"
-echo "0aa766c19087ae34ad23d85889e540c80a459f9de49ea1b76efee160bbb7aadf  $work/mgba.tar.gz" | sha256sum -c -
+echo "0aa766c19087ae34ad23d85889e540c80a459f9de49ea1b76efee160bbb7aadf  $work/mgba.tar.gz" | sha256sum -c - >&2
 tar -xzf "$work/mgba.tar.gz" -C "$src" --strip-components=1
-cmake -S "$src" -B "$work/build" -DLIBMGBA_ONLY=ON -DM_CORE_GB=OFF -DCMAKE_BUILD_TYPE=Release
-cmake --build "$work/build" --target mgba -j4
-cc "$mode" -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
+cmake -S "$src" -B "$work/build" -DLIBMGBA_ONLY=ON -DM_CORE_GB=OFF -DCMAKE_BUILD_TYPE=Release >&2
+cmake --build "$work/build" --target mgba -j4 >&2
+cc $stress "$mode" -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
     -I"$src/include" -I"$work/build/include" tests/linked_v6.c \
     "$work/build/libmgba.a" -lm -pthread -o "$work/linked"
+if [ -n "$stress" ]; then
+    python tests/stress_v8.py "$work/linked" "$rom" "$@"
+    exit 0
+fi
 # Vary guest phase before attaching. Never park an awake core at VBlank.
 for offset in 0 16 42 60 80 105 120 145 175 210 240 265 288; do
     timeout 120 "$work/linked" "$rom" "$offset" -1 >/dev/null

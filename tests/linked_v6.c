@@ -170,9 +170,9 @@ static unsigned keys(int i) {
 
 // Advance runnable cores cooperatively. Allow the peer to release a waiting
 // node across a frame boundary. All link words and interrupts come from mGBA.
-static void advance(void) {
-    for (int i = 0; i < 2; i++)
-        c[i]->setKeys(c[i], keys(i));
+static void advanceKeys(unsigned first, unsigned second) {
+    c[0]->setKeys(c[0], first);
+    c[1]->setKeys(c[1], second);
     unsigned limit = 2000000;
     while (c[0]->frameCounter(c[0]) <= (unsigned)frame ||
            c[1]->frameCounter(c[1]) <= (unsigned)frame) {
@@ -182,6 +182,8 @@ static void advance(void) {
                 c[i]->runLoop(c[i]);
     }
 }
+
+static void advance(void) { advanceKeys(keys(0), keys(1)); }
 
 // Distinct blue/purple shades on the real local and tinted remote suits.
 // mGBA 0.11.0 uses a 32-bit software framebuffer here.
@@ -281,9 +283,18 @@ static void checkSentinel(void) {
 }
 #endif
 
+#ifdef COOP_STRESS
+#include "stress_v8.h"
+#endif
+
 int main(int argc, char **argv) {
     void *before[2] = {NULL, NULL};
-    CHECK(argc == 4 && !strcmp(projectVersion, "0.11.0"));
+    CHECK(!strcmp(projectVersion, "0.11.0"));
+#ifdef COOP_STRESS
+    CHECK(argc == 7);
+#else
+    CHECK(argc == 4);
+#endif
     int offset = atoi(argv[2]);
     late = atoi(argv[3]);
     CHECK(offset >= 0 && offset < 300 && late >= -1 && late <= 1);
@@ -352,6 +363,12 @@ int main(int argc, char **argv) {
         }
         if (frame == 390 || tick == 456 || tick == 545 || tick == 1010)
             linked();
+#ifdef COOP_STRESS
+        if (frame == 390) {
+            soak(before, atoi(argv[4]), strtoul(argv[5], NULL, 10), atoi(argv[6]));
+            break;
+        }
+#endif
         if (tick == 1095) {
             for (int i = 0; i < 2; ++i) {
                 CHECK(R(i, 0x6060) == 2);
@@ -369,6 +386,9 @@ int main(int argc, char **argv) {
         c[i]->deinit(c[i]);
     }
     GBASIOLockstepCoordinatorDeinit(&bus);
+#ifdef COOP_STRESS
+    return 0;
+#endif
 #ifdef COOP_V7
 #ifdef COOP_V8
     fprintf(stderr, "PASS v8 patrol, plasma, dodge, shared damage and KO\n");
