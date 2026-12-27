@@ -1,6 +1,7 @@
 import hashlib
 import unittest
 from build import BASE_SIZE, apply_records, make_ips, patch_records
+from coop_build import V5_EXT_CAPACITY, V5_EXT_OFFSET, validate_v5_layout
 
 class BuildTests(unittest.TestCase):
     def test_v2_patch_matches_release(self):
@@ -23,6 +24,14 @@ class BuildTests(unittest.TestCase):
                 addresses = set(range(offset, offset + len(data)))
                 self.assertFalse(used & addresses)
                 used.update(addresses)
+
+    def test_v5_patch_fits_its_runtime_extension(self):
+        records = patch_records(5)
+        validate_v5_layout(records, BASE_SIZE)
+        extensions = [data for offset, data in records if offset == V5_EXT_OFFSET]
+        self.assertEqual(len(extensions), 1)
+        self.assertGreater(len(extensions[0]), 0)
+        self.assertLessEqual(len(extensions[0]), V5_EXT_CAPACITY)
 
     def test_reject_wrong_rom(self):
         with self.assertRaises(ValueError):

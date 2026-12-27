@@ -14,10 +14,15 @@ def handshake_pair(*, host_major=PROTOCOL_MAJOR, guest_major=PROTOCOL_MAJOR):
     guest = SessionHandshake(Role.GUEST, 1, major=guest_major)
     host_hello = host.hello()
     guest_hello = guest.hello()
-    host_welcome = host.receive(guest_hello)
+    host_reply = host.receive(guest_hello)
     guest.receive(host_hello)
-    if host_welcome is not None:
-        guest.receive(host_welcome)
+    if host_reply is not None:
+        guest.receive(host_reply)
+    while True:
+        host_response = host.take_outbound()
+        if host_response is None:
+            break
+        guest.receive(host_response)
     return host, guest
 
 
@@ -109,8 +114,10 @@ class HandshakeTests(unittest.TestCase):
         guest = SessionHandshake(Role.GUEST, 1, retry_limit=1)
         host_hello = host.hello()
         guest_hello = guest.hello()
-        welcome = host.receive(guest_hello)
+        host_reply = host.receive(guest_hello)
+        welcome = host.take_outbound()
         guest.receive(host_hello)
+        guest.receive(host_reply)
         retry = guest.retry_frame()
         resent_welcome = host.receive(retry)
         self.assertEqual(resent_welcome, welcome)
@@ -130,6 +137,22 @@ class HandshakeTests(unittest.TestCase):
         guest.receive(stale)
         self.assertIs(guest.state, HandshakeState.INCOMPATIBLE)
 
+    def test_lost_initial_host_hello_is_recovered(self):
+        host = SessionHandshake(Role.HOST, 0x1234)
+        guest = SessionHandshake(Role.GUEST, 1)
+        host_hello = host.hello()
+        guest_hello = guest.hello()
+
+        host_reply = host.receive(guest_hello)
+        welcome = host.take_outbound()
+        self.assertEqual(host_reply, host_hello)
+        self.assertEqual(welcome.kind, MessageType.WELCOME)
+        guest.receive(host_reply)
+        guest.receive(welcome)
+        self.assertIs(host.state, HandshakeState.ACTIVE)
+        self.assertIs(guest.state, HandshakeState.ACTIVE)
+        self.assertEqual(host.session_id, guest.session_id)
+
     def test_rehandshake_requires_monotonic_fresh_session_id(self):
         host, guest = handshake_pair()
         old_id = guest.session_id
@@ -138,8 +161,10 @@ class HandshakeTests(unittest.TestCase):
 
         host_hello = host.hello(session_id=old_id + 1)
         guest_hello = guest.hello()
-        welcome = host.receive(guest_hello)
+        host_reply = host.receive(guest_hello)
+        welcome = host.take_outbound()
         guest.receive(host_hello)
+        guest.receive(host_reply)
         guest.receive(welcome)
         self.assertEqual(guest.session_id, old_id + 1)
 
@@ -190,14 +215,35 @@ class HandshakeTests(unittest.TestCase):
         )
         host_hello = host.hello()
         guest_hello = guest.hello()
-        welcome = host.receive(guest_hello)
+        host_reply = host.receive(guest_hello)
+        welcome = host.take_outbound()
         guest.receive(host_hello)
+        guest.receive(host_reply)
         guest.receive(welcome)
         self.assertIs(host.state, HandshakeState.ACTIVE)
         self.assertIs(guest.state, HandshakeState.ACTIVE)
         self.assertEqual((host.negotiated_minor, guest.negotiated_minor), (2, 2))
         self.assertEqual((host.capabilities, guest.capabilities), (1, 1))
         self.assertTrue(host.accepts(Frame(1, 2, MessageType.POSE, host.session_id, 0, 0)))
+
+    def test_guest_rejects_non_maximal_common_minor_version(self):
+        host = SessionHandshake(
+            Role.HOST, 0x1234, min_minor=0, max_minor=3,
+        )
+        guest = SessionHandshake(
+            Role.GUEST, 1, min_minor=0, max_minor=3,
+        )
+        host_hello = host.hello()
+        guest_hello = guest.hello()
+        host.receive(guest_hello)
+        guest.receive(host_hello)
+
+        lower_welcome = Frame(
+            1, 2, MessageType.WELCOME, host.session_id, 0, 0,
+            struct.pack(">BH", 2, 0),
+        )
+        guest.receive(lower_welcome)
+        self.assertIs(guest.state, HandshakeState.INCOMPATIBLE)
 
 
 class SnapshotTests(unittest.TestCase):

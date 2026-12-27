@@ -78,6 +78,14 @@ class LinkMetricsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize([row(0, 10, 10)], 0, 2, 0)
 
+    def test_coordinate_quantum_matches_quantized_positions(self):
+        samples = [row(0, 8, 8), row(1, 15, 8), row(2, 16, 8),
+                   row(3, 24, 16), row(4, 32, 24)]
+        result = summarize(samples, 0, 5, 0, coordinate_quantum=8)
+        self.assertEqual(result["coordinate_quantum"], 8)
+        self.assertEqual(result["sampled_source_changes"], 3)
+        self.assertEqual(result["matched_remote_changes"], 2)
+
     def test_wire_counts_tags_and_repeats_without_decoding_packets(self):
         sample = row(0, 10, 10, completed=7)
         sample["wire"] = [[0, value] for value in

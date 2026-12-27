@@ -199,6 +199,11 @@ class SessionHandshake:
         self._accepted_welcome = None
         self._retry_count = 0
         self._last_session_id = None
+        self._outbound_frames = deque()
+
+    def take_outbound(self):
+        """Return the next queued handshake response, if one is pending."""
+        return self._outbound_frames.popleft() if self._outbound_frames else None
 
     def hello(self, session_id=None):
         if self.state is HandshakeState.HELLO_SENT:
@@ -228,6 +233,7 @@ class SessionHandshake:
         self._welcome_frame = None
         self._accepted_welcome = None
         self._retry_count = 0
+        self._outbound_frames.clear()
         if self.role is Role.GUEST:
             self.session_id = 0
         self.state = HandshakeState.HELLO_SENT
@@ -312,7 +318,10 @@ class SessionHandshake:
             struct.pack(">BH", self.negotiated_minor, self.capabilities),
         )
         self._last_session_id = self.session_id
-        return self._welcome_frame
+        # A HELLO can be lost independently of the guest's HELLO. Repeat the
+        # host HELLO before WELCOME so the guest can validate either ordering.
+        self._outbound_frames.append(self._welcome_frame)
+        return self._hello_frame
 
     def _receive_welcome(self, frame):
         if (self.state is HandshakeState.ACTIVE
@@ -328,9 +337,11 @@ class SessionHandshake:
         minor, capabilities = struct.unpack(">BH", frame.payload)
         _, peer_min, peer_max, peer_required, peer_optional = self._peer_hello
         common = (self.required | self.optional) & (peer_required | peer_optional)
+        highest_common_minor = min(self.max_minor, peer_max)
         if (frame.minor != minor
                 or not self.min_minor <= minor <= self.max_minor
                 or not peer_min <= minor <= peer_max
+                or minor != highest_common_minor
                 or (self._last_session_id is not None
                     and frame.session_id <= self._last_session_id)
                 or capabilities != common

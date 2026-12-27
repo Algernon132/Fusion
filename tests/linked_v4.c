@@ -152,7 +152,16 @@ static void linked(void) {
     for (int i = 0; i < 2; i++) {
         CHECK(H(i, 0x6000) == 0x4f50 && R(i, 0x2c) == 2 && R(i, 0x2d) == 18);
         CHECK(R(i, 0x6008) == (i ? 17 : 1) && R(i, 0x600c) > 0);
+#ifdef COOP_V5
+        unsigned remoteX = H(i, 0x6028) & 0xfff;
+        unsigned localX = H(!i, 0x125a) & 0xfff;
+        unsigned remoteY = H(i, 0x602a) & 0x7ff;
+        unsigned localY = H(!i, 0x125c) & 0x7ff;
+        CHECK(remoteX <= localX && localX - remoteX < 8);
+        CHECK(remoteY <= localY && localY - remoteY < 8);
+#else
         CHECK((H(i, 0x6028) & 0xfff) == H(!i, 0x125a));
+#endif
     }
 }
 
@@ -229,8 +238,13 @@ int main(int argc, char **argv) {
                           frame, completedTransfers - beforeTransfers,
                           H(0, 0x125a), H(1, 0x125a),
                           H(0, 0x6028) & 0xfff, H(1, 0x6028) & 0xfff,
+#ifdef COOP_V5
+                          R(0, 0x124b), R(1, 0x124b),
+                          H(0, 0x125c), H(1, 0x125c),
+#else
                           H(0, 0x601c) & 63, H(1, 0x601c) & 63,
                           H(0, 0x601a) & 0x7ff, H(1, 0x601a) & 0x7ff,
+#endif
                           R(0, 0x600c), R(1, 0x600c)) > 0);
             for (unsigned i = 0; i < frameWordCount; i++)
                 CHECK(fprintf(metrics, "%s[%u,%u]", i ? "," : "",

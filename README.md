@@ -21,6 +21,16 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v5 – Experimental compact transport (not default)
+
+Build with `python build.py "<clean ROM>" --version 5`. Use the same revision on both peers. The extension at `0x087A1000` uses HELLO/READY/WELCOME tokens, two tagged words per snapshot, 8-unit coordinate steps, render smoothing and a 60-poll timeout. Both hooks check for completion. Only the early tick starts a transfer.
+
+- The two pose bits encode native poses 0–3 at animation frame zero. Other poses fall back to pose 0. Aim is independent. Full animation and ledge direction remain incomplete.
+- The two-bit counter rejects duplicates and one-step replays across wraparound. A gap of two is accepted to tolerate one missed snapshot. Older packets can alias fresh ones, so this assumes an ordered cable.
+- A bad protocol token clears the remote pose. After 60 quiet polls the peers can negotiate again. Invalid data tags and serial errors cannot keep a stale pose alive.
+
+Linked mGBA 0.10.5 (`-DCOOP_V5`, `tests/link_metrics.py --coordinate-quantum 8`) passed movement, timeout, rejoin and both save comparisons. In separate 60-frame windows, host and guest movement produced 13 and 10 matched remote changes respectively, zero unmatched changes and 2–3 frames of sampled delay in both directions. Each window contained 60 transfers with alternating tags. These measurements cover committed coordinates before smoothing. Visuals, hardware and desktop multiplayer remain unverified.
+
 ### v4 – Native-engine co-op room
 
 - Link Mode is a new selectable item beside EXIT on the existing SAMUS DATA screen. Navigate down to EXIT, then right to LINK MODE and press A.
