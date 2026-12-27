@@ -58,7 +58,7 @@ with F02 and the affected owner.
 
 | Resource | Required measurements | Current state |
 | --- | --- | --- |
-| Link | Exchanges per video frame, usable payload throughput, end-to-end event latency and retry behavior during movement, load and faults. | F01 checks selected frame checkpoints, not exchange timing or vNext throughput. |
+| Link | Exchanges per video frame, usable payload throughput, end-to-end event latency and retry behavior during movement, load and faults. | The [optional v4 profiler](../tests/README.md#optional-v4-link-measurements) samples completed emulator exchanges and X changes; it does not measure vNext traffic, critical events or hardware. |
 | CPU and interrupts | Frame/VBlank worst-case cycles and IRQ latency under rendering, transfer and recovery load. | No measured margin; emulator and physical results must be labeled separately. |
 | Stack and memory | Main/IRQ stack high-water marks, IWRAM/EWRAM ranges, alignment, lifetimes and overlap against the F02 ledger. | No new storage or stack margin verified. |
 | Graphics and DMA | OAM high-water count, descriptor lengths and source/destination bounds, VRAM/palette spans, DMA3 ownership and VBlank duration. | F02 identifies unbounded descriptor/OAM assumptions; do not infer safety from the v4 envelope. |

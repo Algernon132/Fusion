@@ -94,6 +94,42 @@ Expect four reciprocal-position messages and a final PASS on stderr.
 Any failed assertion, build error or timeout is a failed run. This
 interruption tests guest exit and re-entry, not unplugging a cable.
 
+### Optional v4 link measurements
+
+After building v4, use a **new** private output path under `dist`:
+
+```sh
+sh tests/run_linked_v4.sh dist/v4-metrics.jsonl
+python tests/link_metrics.py dist/v4-metrics.jsonl
+```
+
+The runner refuses to overwrite an existing metrics file. It records
+one local sample after each scripted frame 360–479. The JSONL contains
+game-state observations and must remain private; do not commit, upload
+or publish it. The analyzer accepts only this complete, ordered window.
+It reports each 60-frame movement-and-settling interval separately.
+
+The exchange count observes the host mGBA lockstep callback after the
+multiplayer transfer returns to idle and the host finishes; it is not
+a count of accepted game snapshots or useful payload bytes. Position
+delay is the difference between the first sampled local X and the first
+subsequent sampled peer committed X with the same value. Only unambiguous
+values seen in the window count. Samples may miss intermediate values or
+observe the two cores at different points in their frames; zero frames
+does not imply zero real latency. The report includes sampled source
+changes, matched and unmatched peer changes, receiver timer range and
+sampled sender pose/Y values that the v4 receiver would reject. Those
+sender values are not proof of what the peer actually received. This is
+not a per-packet latency, rendering, reliable-event or hardware benchmark.
+
+For the PowerShell/WSL invocation below, append the metrics path as an
+argument to `sh`, using the Linux path syntax shown here:
+
+```powershell
+python -c "import pathlib, subprocess, sys; script=pathlib.Path(r'tests\run_linked_v4.sh').read_bytes().replace(b'\r\n', b'\n'); sys.exit(subprocess.run(['wsl', '--exec', 'sh', '-s', '--', 'dist/v4-metrics.jsonl'], input=script).returncode)"
+python tests\link_metrics.py dist\v4-metrics.jsonl
+```
+
 ### Windows with WSL2
 
 The same runner was exercised on Windows with WSL2 Ubuntu 22.04.3, GCC
