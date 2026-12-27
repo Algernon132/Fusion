@@ -19,7 +19,7 @@ RECORDS = dict(assemble(5))
 BASE_CODE = RECORDS[ADDR - 0x08000000]
 EXT_CODE = RECORDS[V5_EXT_ADDR - 0x08000000]
 MARKER = BASE_CODE.rindex(struct.pack("<I", 0x434F4F34))
-POLL = struct.unpack_from("<I", BASE_CODE, MARKER + 4 + 4 * len(HOOKS))[0]
+POLL, PREPARE = struct.unpack_from("<II", BASE_CODE, MARKER + 4 + 4 * len(HOOKS))
 
 
 class Endpoint:
@@ -71,7 +71,7 @@ class Endpoint:
         if address == SIOCNT and value & 0x80:
             self.started = True
 
-    def poll(self, attached, completed):
+    def poll(self, attached, completed, entry=POLL):
         self.started = False
         if self.configured:
             status = 0x6003 | (8 if attached else 0)
@@ -82,7 +82,7 @@ class Endpoint:
             self.set16(SIOCNT, 0)
         self.set16(IF, 0x80 if completed else 0)
         self.u.reg_write(UC_ARM_REG_LR, STOP)
-        self.u.emu_start(POLL, STOP, count=50000)
+        self.u.emu_start(entry, STOP, count=50000)
         if self.u.reg_read(UC_ARM_REG_PC) != STOP:
             raise AssertionError("v5 link poll did not return")
         self.configured = self.get16(SIOCNT) & 0x7000 == 0x6000
@@ -157,6 +157,91 @@ class CooperativeV5Tests(unittest.TestCase):
         for index in range(8):
             cable.tick(corrupt_guest=index % 2 == 0)
         self.assertEqual(host.remote, accepted)
+
+    def active_cable(self):
+        cable = Cable()
+        for _ in range(20):
+            cable.tick()
+        self.assertEqual(cable.host.session_state, 4)
+        return cable
+
+    def deliver(self, host, *words):
+        for word in words:
+            host.set16(IO + 0x122, word)
+            host.poll(True, True)
+
+    def test_draw_consumes_completion_without_starting_transfer(self):
+        host = self.active_cable().host
+        host.set16(IO + 0x122, 0x8000)
+        host.poll(True, True, PREPARE)
+        self.assertFalse(host.started)
+        self.assertEqual(host.get32(STATE + 20), 1)
+        host.poll(True, False)
+        self.assertTrue(host.started)
+
+    def test_pose_is_independent_of_aim_and_uses_safe_frame(self):
+        cable = self.active_cable()
+        for pose in (0, 1, 2, 3, 32, 47):
+            for aim in (0, 2, 5):
+                cable.guest.u.mem_write(SAMUS + 1, bytes([pose]))
+                cable.guest.u.mem_write(SAMUS + 7, bytes([aim]))
+                cable.guest.u.mem_write(SAMUS + 0x22, bytes([64]))
+                for _ in range(5):
+                    cable.tick()
+                _, y, rendering = cable.host.remote
+                self.assertEqual(y >> 11, aim)
+                self.assertEqual(rendering, pose if pose <= 3 else 0)
+
+    def test_bad_tags_cannot_commit_or_refresh(self):
+        host = self.active_cable().host
+        before = host.remote
+        timer = host.get32(STATE + 12)
+        # Each pair would pass parity and bounds without tag validation.
+        for pair in ((0, 0x4000), (0, 0xc000), (0x8000, 0x4000)):
+            self.deliver(host, *pair)
+            self.assertEqual(host.remote, before)
+        self.assertEqual(host.get32(STATE + 12), timer - 6)
+
+    def test_incompatible_then_disconnect_and_rejoin(self):
+        cable = self.active_cable()
+        cable.slots[1] = 0x5a00
+        cable.tick()
+        self.assertEqual(cable.host.session_state, 5)
+        self.assertEqual(cable.host.remote, (0, 0, 0))
+        for _ in range(65):
+            cable.tick(attached=False)
+        self.assertEqual(cable.host.session_state, 1)
+        for _ in range(20):
+            cable.tick()
+        for peer in (cable.host, cable.guest):
+            self.assertEqual(peer.session_state, 4)
+            self.assertEqual(peer.get32(STATE + 0x40), 1)
+
+    def test_completed_serial_errors_expire_session(self):
+        host = self.active_cable().host
+        self.deliver(host, *([0xffff] * 60))
+        self.assertEqual(host.session_state, 1)
+        self.assertEqual(host.remote, (0, 0, 0))
+        self.assertEqual(host.get16(SEND), 0x5a01)
+
+    def test_sequence_wrap_loss_duplicate_and_replay(self):
+        host = self.active_cable().host
+
+        def pose(seq, x):
+            first = (seq << 11) | (x >> 3)
+            parity = first.bit_count() & 1
+            return 0x8000 | first | (parity << 13), 0xc000 | ((seq & 1) << 13)
+
+        seq = host.get32(STATE + 0x3c)
+        for index in range(1, 5):
+            seq = (seq + 1) % 4
+            self.deliver(host, *pose(seq, 8 * index))
+            self.assertEqual(host.remote[0], 8 * index)
+        self.deliver(host, *pose(seq, 40))
+        self.deliver(host, *pose((seq - 1) % 4, 24))
+        self.assertEqual(host.remote[0], 32)
+        self.deliver(host, *pose((seq + 2) % 4, 48))
+        self.assertEqual(host.remote[0], 48)
 
     def test_lost_host_hello_and_welcome_recover(self):
         cable = Cable()

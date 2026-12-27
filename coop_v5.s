@@ -1,11 +1,13 @@
 ; Experimental v5 serial/session runtime.
 ; IWRAM additions: 34 session state, 38 TX sequence, 3c RX sequence,
-; 40 RX sequence-valid flag, 50/54 smoothed render coordinates,
+; 40 RX sequence-valid, 44 may start, 48 pose accepted, 4c prior state,
+; 50/54 smoothed render coordinates,
 ; 58 smoothing-initialized flag.
 ; States: 1 HELLO, 2 READY, 3 WELCOME, 4 ACTIVE, 5 INCOMPATIBLE.
 link_poll_v5:
     stmfd sp!,{r4-r8,lr}
     ldr r4,=0x03006000
+    str r3,[r4,#0x44]
     ldr r5,=0x04000120
     ldr r6,=0x03001244
     ldrh r0,[r5,#8]
@@ -41,7 +43,7 @@ v5_configured:
     str r1,[r4,#12]
     ldrh r1,[r5,#0xe2]
     tst r1,#0x80
-    beq v5_timeout_check
+    beq v5_send
     mov r1,#0x80
     strh r1,[r5,#0xe2]
     tst r0,#0x40
@@ -68,6 +70,9 @@ v5_configured:
     cmp r8,#0x6000
     blo v5_peer_protocol
 v5_peer_data:
+    ; Only 10 (X) and 11 (Y) are data. Never activate on an untagged word.
+    tst r8,#0x8000
+    beq v5_serial_error
     cmp r3,#2
     bne v5_data_active_check
     bl v5_activate
@@ -94,9 +99,11 @@ v5_peer_protocol:
     ldr r2,=0x5a03
     cmp r8,r2
     beq v5_peer_welcome
+    bl v5_reset_session
     mov r0,#5
     str r0,[r4,#0x34]
-    mov r0,#0
+    ; Keep refusing an incompatible peer until the link goes quiet.
+    mov r0,#60
     str r0,[r4,#12]
     b v5_send
 
@@ -179,23 +186,22 @@ v5_advance_tx:
     str r0,[r4,#0x38]
     bx lr
 
-v5_timeout_check:
-    ldr r0,[r4,#12]
-    cmp r0,#0
-    bne v5_send
-    ldr r0,[r4,#0x34]
-    cmp r0,#4
-    bne v5_send
-    bl v5_reset_session
-    mov r0,#1
-    str r0,[r4,#0x34]
-    b v5_send
-
 v5_serial_error:
     mov r0,#0
     str r0,[r4,#16]
     str r0,[r4,#20]
 v5_send:
+    ; All paths, including completed but corrupt transfers, age the session.
+    ldr r0,[r4,#12]
+    cmp r0,#0
+    bne v5_check_busy
+    ldr r0,[r4,#0x34]
+    cmp r0,#1
+    beq v5_check_busy
+    bl v5_reset_session
+    mov r0,#1
+    str r0,[r4,#0x34]
+v5_check_busy:
     ldrh r0,[r5,#8]
     tst r0,#0x80
     bne v5_done
@@ -235,12 +241,11 @@ v5_send_pose:
     ldrb r2,[r6,#7]
     and r2,r2,#7
     orr r1,r1,r2,lsl #8
-    ldrb r2,[r6,#0x22]
-    tst r2,#0x40
-    orrne r1,r1,#0x800
+    ; Y bits 11..12 carry native poses 0..3. Fall back to standing
+    ; for other poses. Sending only pose bit 5 could select invalid pose 32.
     ldrb r2,[r6,#1]
-    tst r2,#0x20
-    orrne r1,r1,#0x1000
+    cmp r2,#3
+    orrls r1,r1,r2,lsl #11
     ldr r2,[r4,#0x38]
     and r2,r2,#1
     orr r1,r1,r2,lsl #13
@@ -264,6 +269,9 @@ v5_send_saved_word:
 v5_send_word:
     strh r2,[r5,#0xa]
     ldrh r0,[r5,#8]
+    ldr r1,[r4,#0x44]
+    cmp r1,#0
+    beq v5_done
     tst r0,#4
     bne v5_done
     tst r0,#8
@@ -347,8 +355,14 @@ v5_receive_y:
     cmp r2,#0
     beq v5_receive_new
     ldr r2,[r4,#0x3c]
-    cmp r1,r2
-    beq v5_receive_bad
+    ; Modulo four: accept next or one missed snapshot. Delta two is
+    ; ambiguous on this ordered cable. Reject duplicates and one-step replay.
+    sub r2,r1,r2
+    and r2,r2,#3
+    cmp r2,#1
+    blo v5_receive_bad
+    cmp r2,#2
+    bhi v5_receive_bad
 v5_receive_new:
     mov r2,r0,lsl #23
     mov r2,r2,lsr #23
@@ -363,18 +377,11 @@ v5_receive_new:
     and r3,r3,#7
     cmp r3,#5
     bhi v5_receive_bad
-    strh r3,[r4,#34]
-    and r3,r8,#0xff
-    mov r3,r3,lsl #3
-    strh r3,[r4,#36]
-    ldr r3,[r4,#20]
     mov r3,#0
     str r3,[r4,#20]
-    ldr r3,[r4,#0x40]
     mov r3,#1
     str r3,[r4,#0x40]
     str r1,[r4,#0x3c]
-    mov r3,#1
     str r3,[r4,#0x48]
     ldrh r3,[r4,#32]
     mov r3,r3,lsr #9
@@ -384,17 +391,15 @@ v5_receive_new:
     tst r3,#2
     orrne r2,r2,#0x2000
     strh r2,[r4,#40]
-    ldrh r3,[r4,#36]
-    ldrh r8,[r4,#34]
-    mov r8,r8,lsl #11
-    orr r3,r3,r8
+    ; Convert Y/aim to the existing draw hook layout. Keep r8 intact
+    ; until pose extraction. Frame zero is valid for every compact pose.
+    and r3,r8,#0xff
+    mov r3,r3,lsl #3
+    and r0,r8,#0x700
+    orr r3,r3,r0,lsl #3
     strh r3,[r4,#42]
-    mov r3,#0
-    mov r8,r8,lsr #11
-    tst r8,#1
-    orrne r3,r3,#0x40
-    tst r8,#2
-    orrne r3,r3,#0x20
+    mov r3,r8,lsr #11
+    and r3,r3,#3
     strh r3,[r4,#44]
     mov r3,#60
     str r3,[r4,#12]

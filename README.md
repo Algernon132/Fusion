@@ -23,9 +23,13 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ### v5 – Experimental compact transport (not default)
 
-Build with `python build.py "<clean ROM>" --version 5`. v5 keeps the v4 room and replaces the link layer with a ROM-resident extension (`coop_v5.s`, placed at `0x087A1000`): 16-bit HELLO/READY/WELCOME handshake tokens, two-word 8-unit quantized poses with sequence bits, a 60-poll timeout, stale-state rejection, and render-side smoothing. The lost-HELLO and guest minor-version handshake defects are fixed in `link_protocol.py`.
+Build with `python build.py "<clean ROM>" --version 5`. Use the same revision on both peers. The extension at `0x087A1000` uses HELLO/READY/WELCOME tokens, two tagged words per snapshot, 8-unit coordinate steps, render smoothing and a 60-poll timeout. Both hooks check for completion. Only the early tick starts a transfer.
 
-Verified in the linked mGBA 0.10.5 harness (`-DCOOP_V5`, emulator only): link establishment, reciprocal movement, timeout, rejoin and unchanged saves. In the 60-frame movement window (host/guest) matched quantized remote changes rose from 8/1 (v4, PR #21) to 13/3 with no unmatched changes, and sampled delay is 2–3 frames (host) and 2–5 (guest). Still 2 exchanges per frame; single-start cadence was attempted but the serial flag must be consumed at the early tick (the game's IRQ path clears it before the draw hook), so both poll sites remain. Not verified: visuals, hardware, desktop emulators, synchronized enemies.
+- The two pose bits encode native poses 0–3 at animation frame zero. Other poses fall back to pose 0. Aim is independent. Full animation and ledge direction remain incomplete.
+- The two-bit counter rejects duplicates and one-step replays across wraparound. A gap of two is accepted to tolerate one missed snapshot. Older packets can alias fresh ones, so this assumes an ordered cable.
+- A bad protocol token clears the remote pose. After 60 quiet polls the peers can negotiate again. Invalid data tags and serial errors cannot keep a stale pose alive.
+
+Linked mGBA 0.10.5 (`-DCOOP_V5`, `tests/link_metrics.py --coordinate-quantum 8`) passed movement, timeout, rejoin and both save comparisons. In separate 60-frame windows, host and guest movement produced 13 and 10 matched remote changes respectively, zero unmatched changes and 2–3 frames of sampled delay in both directions. Each window contained 60 transfers with alternating tags. These measurements cover committed coordinates before smoothing. Visuals, hardware and desktop multiplayer remain unverified.
 
 ### v4 – Native-engine co-op room
 

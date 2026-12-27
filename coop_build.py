@@ -71,7 +71,9 @@ def _v5_base_source(source):
     end = source.index("; V4_LINK_POLL_END", start)
     source = (
         source[:start]
-        + "link_poll:\n    ldr ip, =0x%08x\n    bx ip\n" % V5_EXT_ADDR
+        + "link_prepare:\n    mov r3,#0\n    b link_enter\n"
+        + "link_poll:\n    mov r3,#1\n"
+        + f"link_enter:\n    ldr ip, =0x{V5_EXT_ADDR:08x}\n    bx ip\n"
         + source[end + len("; V4_LINK_POLL_END"):]
     )
     early_start = source.index("early_poll:")
@@ -81,9 +83,9 @@ def _v5_base_source(source):
     draw_poll = "draw_poll:\n    bl link_poll\n"
     if source.count(draw_poll) != 1:
         raise ValueError("Missing v4 draw-hook link poll")
-    # The serial flag is only visible before the game's IRQ path clears it, so
-    # v5 polls once per frame at the early tick and never from the draw hook.
-    source = source.replace(draw_poll, draw_poll, 1)
+    # Both sites consume serial completions. Only the early tick may start
+    # a new transfer. The draw hook prepares the next outbound word.
+    source = source.replace(draw_poll, "draw_poll:\n    bl link_prepare\n", 1)
     render_gate = (
         "    ldr r0,[r4,#12]\n"
         "    cmp r0,#0\n"
@@ -164,7 +166,8 @@ def assemble(version=4):
         source = _v5_base_source(source)
     source="\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
-    source+="\n.align 4\n.word 0x434F4F34, "+", ".join(label for _,label in HOOKS)+", link_poll"+"\n.ltorg\n"
+    poll_labels = ", link_poll, link_prepare" if version == 5 else ", link_poll"
+    source+="\n.align 4\n.word 0x434F4F34, "+", ".join(label for _,label in HOOKS)+poll_labels+"\n.ltorg\n"
     code=bytes(Ks(KS_ARCH_ARM,KS_MODE_ARM).asm(source,ADDR)[0])
     marker=code.rindex(struct.pack("<I",0x434F4F34))
     if version == 5:
