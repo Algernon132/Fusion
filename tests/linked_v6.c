@@ -1,4 +1,4 @@
-// Run with tests/run_linked_v6.sh and a private v6 build.
+// Run with tests/run_linked_v6.sh and a private v6, v7 or v8 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
@@ -17,7 +17,7 @@ static void pauseNode(struct mLockstepUser *u) { blocked[u - users] = 1; }
 static void wakeNode(struct mLockstepUser *u) { blocked[u - users] = 0; }
 static int playerId(struct mLockstepUser *u) { return u - users; }
 
-// Read-only v6 observations, relative to IWRAM.
+// Read-only observations, relative to IWRAM.
 #define R(i, a) c[i]->busRead8(c[i], 0x03000000 + (a))
 #define H(i, a) c[i]->busRead16(c[i], 0x03000000 + (a))
 
@@ -68,7 +68,17 @@ static void seedStory(int i) {
 // Start one copy late to distinguish room entry from serial clock skew.
 static int late = -1;
 // Keep the same movement/reconnection script after the optional combat test.
+#ifdef COOP_V8
+#define COOP_V7
+#endif
+
 static int timeline(void) {
+#ifdef COOP_V8
+    if (frame >= 1470)
+        return frame - 1080;
+    if (frame >= 930)
+        return 390;
+#endif
 #ifdef COOP_V7
     if (frame >= 930)
         return frame - 540;
@@ -77,6 +87,23 @@ static int timeline(void) {
 }
 
 static unsigned keys(int i) {
+#ifdef COOP_V8
+    if (frame >= 930 && frame < 1470) {
+        if (frame == 932)
+            return i ? KEY(RIGHT) : KEY(LEFT);
+        if (!i && (frame == 945 || frame == 946))
+            return KEY(L) | (frame == 946 ? KEY(SELECT) : 0);
+        if (i && frame >= 1146 && frame < 1184)
+            return KEY(A);
+        // Hold through skewed VBlank boundaries so both cores sample B.
+        int fire = i ? 1080 : 1110;
+        if (frame >= fire && frame < fire + 4)
+            return KEY(B);
+        if (frame >= 1220 && frame < 1310)
+            return KEY(B);
+        return 0;
+    }
+#endif
 #ifdef COOP_V7
     if (frame >= 390 && frame < 930) {
         if (frame == 391)
@@ -207,6 +234,39 @@ static void checkCombat(void) {
 }
 #endif
 
+#ifdef COOP_V8
+static void checkSentinel(void) {
+    for (int i = 0; i < 2; ++i) {
+        CHECK(R(i, 0x6034) == 4 && R(i, 0x6040));
+        if (frame == 980 || frame == 1050 || frame == 1128 || frame == 1190 || frame == 1260) {
+            int hp = frame < 1100 ? 8 : frame < 1220 ? 6 : 4;
+            CHECK(R(i, 0x6088) && R(i, 0x6070) == hp);
+            CHECK(countPixels(i, 0, 85, 240, 38, 0x84ff63) == hp * 6);
+            CHECK(countPixels(i, 0, 110, 240, 32, 0xf7d6de) >= 12);
+            int delta = (int)H(i, 0x6090) - H(!i, 0x6090);
+            CHECK(delta >= -8 && delta <= 8);
+        }
+        if (frame == 1050) {
+            CHECK(H(i, 0x6090) == 960);
+            CHECK(countPixels(i, 0, 110, 240, 32, 0x2121ff) >= 10);
+        }
+        if (frame == 1070)
+            CHECK(H(i, 0x1310) == 187);
+        if (frame == 1100)
+            CHECK(R(i, 0x6070) == 7);
+        if (frame == 1190) {
+            CHECK(H(i, 0x6090) == 832);
+            CHECK(H(i, 0x1310) == (i ? 187 : 175));
+        }
+        if (frame == 1380) {
+            CHECK(!R(i, 0x6070) && R(i, 0x6078) == 5);
+            CHECK(H(i, 0x1310) == (i ? 175 : 163));
+            CHECK(!countPixels(i, 0, 110, 240, 32, 0xf7d6de));
+        }
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
     void *before[2] = {NULL, NULL};
     CHECK(argc == 4 && !strcmp(projectVersion, "0.11.0"));
@@ -234,6 +294,13 @@ int main(int argc, char **argv) {
     }
     for (frame = 0; timeline() < 1300; ++frame) {
         int tick = timeline();
+#ifdef COOP_V8
+        if (frame >= 930 && frame < 1470) {
+            checkSentinel();
+            advance();
+            continue;
+        }
+#endif
 #ifdef COOP_V7
         if (frame > 390 && frame < 930) {
             checkCombat();
@@ -282,6 +349,9 @@ int main(int argc, char **argv) {
     }
     GBASIOLockstepCoordinatorDeinit(&bus);
 #ifdef COOP_V7
+#ifdef COOP_V8
+    fprintf(stderr, "PASS v8 patrol, plasma, dodge, shared damage and KO\n");
+#endif
     fprintf(stderr, "PASS v7 projectiles and shared target\n");
 #endif
     fprintf(stderr, "PASS mGBA %s offset %d late %d: cursor, both suits, movement, arrows, rejoin, saves\n",
