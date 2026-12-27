@@ -16,7 +16,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn(bytes.fromhex("0122"), records[0x79ED40])
 
     def test_records_are_disjoint_and_in_bounds(self):
-        for version in (1, 2, 3, 4, 5, 6):
+        for version in (1, 2, 3, 4, 5, 6, 7):
             used = set()
             for offset, data in patch_records(version):
                 self.assertGreaterEqual(offset, 0)
@@ -28,6 +28,10 @@ class BuildTests(unittest.TestCase):
     def test_v5_patch_matches_merged_release(self):
         digest = hashlib.sha256(make_ips(patch_records(5))).hexdigest()
         self.assertEqual(digest, "0bea93d935336b48adc260eab438b085a945836f5d1aea90894c60a8050fb603")
+
+    def test_v6_patch_matches_merged_release(self):
+        digest = hashlib.sha256(make_ips(patch_records(6))).hexdigest()
+        self.assertEqual(digest, "cea28b071ef161634d380e6f214f39642f111d1fbf3c5895da1b18b7446906d8")
 
     def test_v5_patch_fits_its_runtime_extension(self):
         records = patch_records(5)

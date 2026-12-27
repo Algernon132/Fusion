@@ -1,7 +1,11 @@
 #!/bin/sh
 # From the checkout root. Only public mGBA source is downloaded.
 set -eu
-rom=dist/Fusion-Overdrive-v6.gba
+case "${1:-6}" in
+    6) rom=dist/Fusion-Overdrive-v6.gba; mode=-UCOOP_V7 ;;
+    7) rom=dist/Fusion-Overdrive-v7.gba; mode=-DCOOP_V7 ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7]' >&2; exit 2 ;;
+esac
 test -r "$rom"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -12,7 +16,7 @@ echo "0aa766c19087ae34ad23d85889e540c80a459f9de49ea1b76efee160bbb7aadf  $work/mg
 tar -xzf "$work/mgba.tar.gz" -C "$src" --strip-components=1
 cmake -S "$src" -B "$work/build" -DLIBMGBA_ONLY=ON -DM_CORE_GB=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build "$work/build" --target mgba -j4
-cc -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
+cc "$mode" -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
     -I"$src/include" -I"$work/build/include" tests/linked_v6.c \
     "$work/build/libmgba.a" -lm -pthread -o "$work/linked"
 # Vary guest phase before attaching. Never park an awake core at VBlank.
