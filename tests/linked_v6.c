@@ -1,4 +1,4 @@
-// Run with tests/run_linked_v6.sh and a private v6 through v9 build.
+// Run with tests/run_linked_v6.sh and a private v6 through v10 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
@@ -76,7 +76,17 @@ static int late = -1;
 #define COOP_V7
 #endif
 
+#ifdef COOP_V10
+#include "linked_route.h"
+#endif
+
 static int timeline(void) {
+#ifdef COOP_V10
+    if (frame >= ROUTE_END)
+        return frame - ROUTE_END + 1110;
+    if (frame >= ROUTE_START)
+        return ROUTE_START;
+#endif
 #ifdef COOP_V9
     if (frame >= WAVE_START + WAVE_LENGTH)
         return frame - WAVE_LENGTH - 1080;
@@ -97,6 +107,10 @@ static int timeline(void) {
 }
 
 static unsigned keys(int i) {
+#ifdef COOP_V10
+    if (frame >= ROUTE_START && frame < ROUTE_END)
+        return routeKeys(i);
+#endif
 #ifdef COOP_V9
     if (frame >= WAVE_START && frame < WAVE_START + WAVE_LENGTH)
         return waveKeys(i, frame - WAVE_START);
@@ -319,6 +333,13 @@ int main(int argc, char **argv) {
     }
     for (frame = 0; timeline() < 1300; ++frame) {
         int tick = timeline();
+#ifdef COOP_V10
+        if (frame >= ROUTE_START && frame < ROUTE_END) {
+            checkRoute();
+            advance();
+            continue;
+        }
+#endif
 #ifdef COOP_V9
         if (frame >= WAVE_START && frame < WAVE_START + WAVE_LENGTH) {
             checkWaves(frame - WAVE_START);
@@ -395,6 +416,11 @@ int main(int argc, char **argv) {
 #endif
     fprintf(stderr, "PASS v7 projectiles and shared target\n");
 #endif
+#ifdef COOP_V10
+    fprintf(stderr, "PASS mGBA %s offset %d late %d: cursor, ship round trip, saves\n",
+            projectVersion, offset, late);
+#else
     fprintf(stderr, "PASS mGBA %s offset %d late %d: cursor, both suits, movement, arrows, rejoin, saves\n",
             projectVersion, offset, late);
+#endif
 }
