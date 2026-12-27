@@ -166,14 +166,14 @@ smooth_remote_store:
 
 
 def assemble(version=4):
-    if version not in (4, 5, 6, 7, 8):
+    if version not in (4, 5, 6, 7, 8, 9):
         raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
     if version >= 5:
         source = _v5_base_source(source)
     if version == 6:
         source += "\n" + Path(__file__).with_name("badge.s").read_text()
-    flags = f".equ V8,{int(version == 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n"
+    flags = f".equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n"
     source=flags+"\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
     poll_labels = ", link_poll, link_prepare" if version >= 5 else ", link_poll"
@@ -202,8 +202,10 @@ def assemble(version=4):
         if version >= 7:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("combat.s").read_text()
             link_source += "\n" + Path(__file__).with_name("badge.s").read_text()
-        if version == 8:
+        if version >= 8:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("sentinel.s").read_text()
+        if version == 9:
+            link_source += "\n.ltorg\n" + Path(__file__).with_name("waves.s").read_text()
         link_source = flags + "\n".join(line.split(";")[0] for line in link_source.splitlines())
         link_code = bytes(Ks(KS_ARCH_ARM, KS_MODE_ARM).asm(link_source, V5_EXT_ADDR)[0])
         records.append((V5_EXT_OFFSET, link_code))

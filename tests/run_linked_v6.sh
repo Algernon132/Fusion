@@ -5,7 +5,8 @@ case "${1:-6}" in
     6) rom=dist/Fusion-Overdrive-v6.gba; mode=-UCOOP_V7 ;;
     7) rom=dist/Fusion-Overdrive-v7.gba; mode=-DCOOP_V7 ;;
     8) rom=dist/Fusion-Overdrive-v8.gba; mode=-DCOOP_V8 ;;
-    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8]' >&2; exit 2 ;;
+    9) rom=dist/Fusion-Overdrive-v9.gba; mode=-DCOOP_V9 ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9]' >&2; exit 2 ;;
 esac
 test -r "$rom"
 work=$(mktemp -d)
