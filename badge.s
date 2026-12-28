@@ -14,6 +14,11 @@ link_badge:
     ldr r3,[r4,#0x34]
     cmp r3,#5
     beq badge_error
+.if V12
+    ldr r3,[r4,#0xd0]
+    cmp r3,#0
+    beq badge_wait
+.endif
     ldr r3,[r4,#0x40]
     cmp r3,#0
     beq badge_wait

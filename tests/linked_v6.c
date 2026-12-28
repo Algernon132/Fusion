@@ -1,7 +1,10 @@
+#ifdef COOP_V12
+#define COOP_V11
+#endif
 #ifdef COOP_V11
 #define COOP_V10
 #endif
-// Run with tests/run_linked_v6.sh and a private v6 through v11 build.
+// Run with tests/run_linked_v6.sh and a private v6 through v12 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
