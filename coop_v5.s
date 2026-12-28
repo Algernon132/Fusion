@@ -18,9 +18,15 @@
 .if V13
 .if V14_BASE
 .if V15
+.if V16
+.equ HELLO,0x5f61
+.equ READY,0x5f62
+.equ WELCOME,0x5f63
+.else
 .equ HELLO,0x5f51
 .equ READY,0x5f52
 .equ WELCOME,0x5f53
+.endif
 .else
 .equ HELLO,0x5f41
 .equ READY,0x5f42
@@ -62,6 +68,9 @@
     b combat_upload
 .if V10
     b route_tick
+.if V16
+    b burst_stop
+.endif
 .endif
 .else
 .if V6
@@ -78,6 +87,12 @@ link_poll_v5:
     stmfd sp!,{r4-r8,lr}
     ldr r4,=0x03006000
     str r3,[r4,#0x44]
+.if V16
+    bl burst_init
+    ldr r0,[r4,#0x6a0]
+    cmp r0,#0
+    beq v5_done
+.endif
     ldr r5,=0x04000120
     ldr r6,=0x03001244
     ldrh r0,[r5,#8]
@@ -120,6 +135,12 @@ v5_configured:
     cmp r1,#0
     subne r1,r1,#1
     str r1,[r4,#12]
+.if V16
+    bl burst_read
+    cmp r1,#0
+    beq v5_send
+    b burst_received
+.else
 .if V6
     ; Serial IF can be acknowledged by the native IRQ handler between
     ; hooks. A changed latched pair also proves a transfer completed.
@@ -148,12 +169,20 @@ v5_latched:
     mov r1,#0x80
     strh r1,[r5,#0xe2]
 .endif
+
     tst r0,#0x40
     bne v5_serial_error
+.endif
+.if V16
+burst_received:
+.endif
     and r7,r0,#0x30
     cmp r7,#0x10
     bhi v5_serial_error
     ldr r2,=0xffff
+.if V16
+    ; burst_read latched the peer word in r8.
+.else
     ldrh r8,[r5,#4]
     cmp r8,r2
     bne v5_serial_error
@@ -163,6 +192,7 @@ v5_latched:
     cmp r7,#0
     ldrheq r8,[r5,#2]
     ldrhne r8,[r5,#0]
+.endif
     cmp r8,r2
     beq v5_serial_error
     ldr r3,[r4,#0x34]
@@ -436,6 +466,10 @@ v5_send_saved_word:
     add r2,r2,r7,lsl #1
     ldrh r2,[r2]
 v5_send_word:
+.if V16
+    bl burst_send
+    b v5_done
+.else
     strh r2,[r5,#0xa]
     ldrh r0,[r5,#8]
     ldr r1,[r4,#0x44]
@@ -447,6 +481,7 @@ v5_send_word:
     beq v5_done
     ldr r0,=0x6083
     strh r0,[r5,#8]
+.endif
 v5_done:
 .if V9
     bl wave_controls
@@ -482,6 +517,11 @@ v5_activate:
     bx lr
 
 v5_reset_session:
+.if V16
+    mov r0,#0
+    str r0,[r4,#0x6c8]
+    str r0,[r4,#0x6d0]
+.endif
 .if V7
     stmfd sp!,{r0,lr}
     bl combat_clear

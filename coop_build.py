@@ -185,14 +185,14 @@ smooth_remote_store:
 
 
 def assemble(version=4, rom=None):
-    if version not in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+    if version not in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
         raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
     if version >= 5:
         source = _v5_base_source(source)
     if version == 6:
         source += "\n" + Path(__file__).with_name("badge.s").read_text()
-    flags = f".equ V14,{int(version == 14)}\n.equ V14_BASE,{int(version >= 14)}\n.equ V13,{int(version >= 13)}\n.equ V12,{int(version >= 12)}\n.equ V11,{int(version >= 11)}\n.equ V10,{int(version >= 10)}\n.equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n.equ V15,{int(version == 15)}\n"
+    flags = f".equ V16,{int(version == 16)}\n.equ V14,{int(version == 14)}\n.equ V14_BASE,{int(version >= 14)}\n.equ V13,{int(version >= 13)}\n.equ V12,{int(version >= 12)}\n.equ V11,{int(version >= 11)}\n.equ V10,{int(version >= 10)}\n.equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n.equ V15,{int(version >= 15)}\n"
     source=flags+"\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
     poll_labels = ", link_poll, link_prepare" if version >= 5 else ", link_poll"
@@ -226,13 +226,15 @@ def assemble(version=4, rom=None):
         if version == 9:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("waves.s").read_text()
         if version >= 10:
-            route_file = "campaign.s" if version == 15 else (
+            route_file = "campaign.s" if version >= 15 else (
                 "journey.s" if version >= 13 else "route.s"
             )
             link_source += "\n.ltorg\n" + Path(__file__).with_name(route_file).read_text()
         if version >= 13:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("encounter.s").read_text()
-        if version == 15:
+        if version == 16:
+            link_source += "\n.ltorg\n" + Path(__file__).with_name("burst.s").read_text()
+        if version >= 15:
             from campaign_route import assembly, native_room_table
             if rom is None:
                 raise ValueError("v15 requires a local door table")
