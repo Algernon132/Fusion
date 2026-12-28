@@ -3,6 +3,7 @@
 ; d0 same room, d4 host destination, d8 departure delay, dc arrival grace.
 ; 5 central shaft, 6 Navigation Room, 7 west shaft, 8 access,
 ; 9 Quarantine Bay, 10 optional boss practice.
+; v14 adds 11 lower lift, 12 upper lift, 13 east station.
 ; +e4 local briefing stage (0 initial, 1 at console, 2 finished).
 route_room:
     ldr r1,=0x0300002d
@@ -28,6 +29,14 @@ route_room:
     moveq r0,#9
     cmp r1,#38
     moveq r0,#10
+.if V14
+    cmp r1,#11
+    moveq r0,#13
+    cmp r1,#76
+    moveq r0,#12
+    cmp r1,#75
+    moveq r0,#11
+.endif
     bx lr
 
 ; Between pose pairs send 0111, complement, desired index and actual index.
@@ -47,6 +56,13 @@ route_schedule:
     ldreq r2,[r4,#0xe4]
     cmpeq r2,#2
     moveq r1,#6
+.if V14
+    ; Branch from the central shaft. Action 3 is room-specific.
+    cmp r0,#5
+    cmpeq r1,#11
+    moveq r1,#3
+    beq journey_pack
+.endif
     ; Four-bit room and two-bit action: idle, previous, next, ready.
     cmp r1,#0
     beq journey_pack
@@ -72,13 +88,44 @@ route_receive:
     and r1,r0,#15
     cmp r1,#1
     blo combat_return
+.if V14
+    cmp r1,#13
+.else
     cmp r1,#10
+.endif
     bhi combat_return
     mov r2,r0,lsr #4
     cmp r2,#0
     beq route_accept
     cmp r0,#54
     beq route_accept
+.if V14
+    ldr r3,[r4,#8]
+    cmp r3,#17
+    bne combat_return
+    ; Wire low nibble = source, high pair = action. Decode to
+    ; destination in the upper nibble, preserving the source.
+    cmp r0,#53
+    moveq r0,#181
+    beq route_accept
+    cmp r0,#27
+    moveq r0,#91
+    beq route_accept
+    cmp r0,#43
+    moveq r0,#203
+    beq route_accept
+    cmp r0,#44
+    moveq r0,#220
+    beq route_accept
+    cmp r0,#29
+    moveq r0,#205
+    beq route_accept
+    cmp r0,#28
+    moveq r0,#188
+    beq route_accept
+    cmp r1,#11
+    bhs combat_return
+.endif
     cmp r2,#3
     beq combat_return
     cmp r1,#10
@@ -115,8 +162,28 @@ route_tick:
     beq route_wait
     cmp r7,#9
     blo journey_arrival
+.if V14
+    cmp r7,#10
+    bhi journey_arrival
+.endif
     bl encounter_tick
 journey_arrival:
+.if V14
+    ; The native lift tile opens into a pit. Place both players on the
+    ; right landing before applying normal partner separation.
+    cmp r7,#11
+    cmpne r7,#12
+    ldreq r0,[r4,#0xdc]
+    cmpeq r0,#24
+    bne journey_separate
+    mov r0,#864
+    strh r0,[r5,#0x16]
+    cmp r7,#11
+    moveq r0,#1136
+    movne r0,#480
+    strh r0,[r5,#0x18]
+journey_separate:
+.endif
     ; Separate both arrivals on the first controllable frame.
     ldr r0,[r4,#0xdc]
     cmp r0,#24
@@ -136,6 +203,10 @@ route_bounds:
     cmpne r7,#6
     cmpne r7,#7
     moveq r8,#944
+.if V14
+    cmp r7,#11
+    movhs r8,#944
+.endif
     cmp r7,#10
     moveq r8,#3920
 
@@ -226,6 +297,44 @@ route_roles:
     ldrh r1,[r5,#0x18]
     cmp r7,#10
     beq route_done
+.if V14
+    cmp r7,#11
+    blo journey_main
+    cmp r7,#13
+    bne journey_lift
+    cmp r9,#288
+    bhi route_done
+    tst r0,#32
+    movne r2,#12
+    bne route_request
+    b route_done
+journey_lift:
+    cmp r7,#11
+    and r3,r0,#196
+    cmpeq r3,#68
+    moveq r2,#12
+    beq route_request
+    cmp r7,#12
+    bne journey_lobby
+    cmp r9,#896
+    blo lift_down
+    tst r0,#16
+    movne r2,#13
+    bne route_request
+lift_down:
+    cmp r3,#132
+    moveq r2,#11
+    beq route_request
+    b route_done
+journey_lobby:
+    cmp r9,#896
+    blo route_done
+    tst r0,#16
+    movne r2,#5
+    bne route_request
+    b route_done
+journey_main:
+.endif
     cmp r7,#8
     bhs journey_bay
     cmp r7,#3
@@ -308,6 +417,25 @@ route_central:
     blo route_done
     b route_nav_exit
 route_east_floor:
+.if V14
+    ldr r3,=0x03000b87
+    ldrb r3,[r3]
+    cmp r3,#3
+    blo journey_lower
+    and r3,r0,#68
+    cmp r3,#68
+    moveq r2,#11
+    beq route_request
+    cmp r1,#640
+    bhi journey_lower
+    cmp r9,#196
+    bhi route_done
+    tst r0,#32
+    movne r2,#11
+    bne route_request
+    b route_done
+journey_lower:
+.endif
     cmp r1,#2304
     blo route_done
 route_station:
@@ -392,6 +520,30 @@ route_go:
     beq route_hall
     cmp r7,#3
     beq route_vertical
+.if V14
+    cmp r7,#11
+    blo journey_below
+    cmp r7,#13
+    moveq r0,#8
+    moveq r1,#2
+    beq route_door
+    cmp r2,#13
+    moveq r0,#8
+    moveq r1,#16
+    beq route_door
+    cmp r7,#12
+    moveq r0,#21
+    moveq r1,#8
+    beq route_door
+    cmp r2,#12
+    moveq r0,#2
+    moveq r1,#8
+    beq route_door
+    mov r0,#18
+    mov r1,#16
+    b route_door
+journey_below:
+.endif
     cmp r7,#10
     beq route_wait
     cmp r7,#9
@@ -409,6 +561,14 @@ route_go:
     mov r1,#31
     b route_door
 journey_return:
+.if V14
+    ; Re-arm the console once after the native quarantine event.
+    ldr r0,=0x03000b87
+    ldrb r0,[r0]
+    cmp r0,#2
+    moveq r0,#0
+    streq r0,[r4,#0xe4]
+.endif
     mov r0,#9
     mov r1,#31
     b route_door
@@ -441,6 +601,12 @@ journey_nav:
 route_east:
     cmp r7,#5
     bne route_upper
+.if V14
+    cmp r2,#11
+    moveq r0,#8
+    moveq r1,#2
+    beq route_door
+.endif
     mov r0,#38
     cmp r2,#6
     movhs r1,#2

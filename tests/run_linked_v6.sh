@@ -1,11 +1,11 @@
 #!/bin/sh
 # From the checkout root. Only public mGBA source is downloaded.
 set -eu
-version=${1:-13}
+version=${1:-14}
 case "$version" in
     6) mode=-UCOOP_V7 ;;
-    7|8|9|10|11|12|13) mode=-DCOOP_V$version ;;
-    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13]' >&2; exit 2 ;;
+    7|8|9|10|11|12|13|14) mode=-DCOOP_V$version ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14]' >&2; exit 2 ;;
 esac
 rom=dist/Fusion-Overdrive-v$version.gba
 stress=
@@ -44,6 +44,11 @@ if [ "$stress" = -DENCOUNTER_STRESS ]; then
 fi
 if [ -n "$stress" ]; then
     python "$monitor" "$work/linked" "$rom" "$@"
+    exit 0
+fi
+# v14 exercises the complete return trip in a single linked run.
+if [ "$version" = 14 ]; then
+    timeout 240 "$work/linked" "$rom" 42 -1 >/dev/null
     exit 0
 fi
 # Vary guest phase before attaching. Never park an awake core at VBlank.
