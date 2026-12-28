@@ -19,9 +19,9 @@
 .if V14_BASE
 .if V15
 .if V16
-.equ HELLO,0x5f61
-.equ READY,0x5f62
-.equ WELCOME,0x5f63
+.equ HELLO,0x5f71
+.equ READY,0x5f72
+.equ WELCOME,0x5f73
 .else
 .equ HELLO,0x5f51
 .equ READY,0x5f52
@@ -520,7 +520,7 @@ v5_reset_session:
 .if V16
     mov r0,#0
     str r0,[r4,#0x6c8]
-    str r0,[r4,#0x6d0]
+    ; Preserve the visit and watchdog across transient handshake resets.
 .endif
 .if V7
     stmfd sp!,{r0,lr}

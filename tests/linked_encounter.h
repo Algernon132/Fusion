@@ -51,6 +51,18 @@ static unsigned routeKeys(int i) {
 
 #ifdef COOP_V16
 static void checkBurst(int i) {
+    // Check visits after both players have had time to finish each load.
+    if (frame == 2440 || frame == 3120 || frame == 4800 || frame == 10190) {
+        unsigned token = H(i, 0x66d0);
+        CHECK((token & 32) && (token >> 6));
+        CHECK(token == H(!i, 0x66d0) && token == H(i, 0x66c8));
+        CHECK(!H(i, 0x66d4) && H(i, 0x66dc));
+        CHECK(R(i, 0x2d) == R(!i, 0x2d));
+        if (frame == 2440) CHECK((token & 31) == 6);
+        if (frame == 3120) CHECK((token & 31) == 9);
+        if (frame == 4800) CHECK((token & 31) == 6 && (token >> 6) > 8);
+        if (frame == 10190) CHECK((token & 31) == 5);
+    }
     static unsigned start[2][3];
     if (frame == 3200)
         for (int k = 0; k < 3; k++) start[i][k] = H(i, 0x66b4 + 4*k);

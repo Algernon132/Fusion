@@ -127,6 +127,41 @@ route_tick:
     strb r0,[r6,#0x2b]
     bl route_room
     mov r7,r0
+.if V16
+    ; Count gameplay ticks even if link freshness or room lookup fails.
+    ldr r0,[r4,#0x6d4]
+    cmp r0,#0
+    beq visit_idle
+    subs r0,r0,#1
+    str r0,[r4,#0x6d4]
+    beq visit_abort
+    mov r0,#0
+    ldr r1,=0x030011e8
+    strh r0,[r1]
+    strh r0,[r1,#4]
+    ldr r1,[r4,#0xd4]
+    cmp r1,#0
+    bne route_departure_pending_visit
+    ; First gameplay tick in the expected room follows the native fade.
+    ldr r1,[r4,#0x6dc]
+    cmp r1,#0
+    beq route_wait
+    ldr r1,[r4,#0x6d0]
+    and r2,r1,#31
+    cmp r7,r2
+    bne route_wait
+    orr r1,r1,#32
+    str r1,[r4,#0x6d0]
+    ldr r2,[r4,#0x6c8]
+    cmp r1,r2
+    bne route_wait
+    str r0,[r4,#0x6d4]
+    b visit_idle
+route_departure_pending_visit:
+    mov r2,r1
+    b route_departure_pending
+visit_idle:
+.endif
     cmp r7,#0
     beq route_wait
 
@@ -298,8 +333,10 @@ route_host_pending:
     beq route_done
     str r2,[r4,#0xd4]
 .if V16
-    mov r0,#0
-    str r0,[r4,#0x6c8]
+    bl visit_next
+    str r0,[r4,#0x6d0]
+    mov r0,#360
+    str r0,[r4,#0x6d4]
 .endif
     mov r0,#0
     str r0,[r4,#0xcc]
@@ -312,7 +349,9 @@ route_departure_pending:
     ldr r0,[r4,#0xd8]
     cmp r0,#1
     ldreq r0,[r4,#0x6c8]
-    cmpeq r0,r2
+    biceq r0,r0,#32
+    ldreq r1,[r4,#0x6d0]
+    cmpeq r0,r1
     beq route_go
     ldr r0,[r4,#0xd8]
     cmp r0,#1
@@ -331,10 +370,6 @@ route_guest:
     moveq r2,r1
     cmp r2,r1
     bne route_go
-.if V16
-    mov r0,#0
-    str r0,[r4,#0x6d0]
-.endif
     mov r0,#1
     str r0,[r4,#0xd0]
     b route_done
@@ -343,6 +378,22 @@ route_wait:
     mov r0,#0
     str r0,[r4,#0xd0]
 route_done:
+.if V16
+    mov r0,#0
+    b visit_return
+visit_next:
+    ; 10-bit visit number, 5-bit reviewed route, bit 5 reserved for arrival.
+    ldr r0,[r4,#0x6d0]
+    add r0,r0,#64
+    mov r0,r0,lsl #16
+    mov r0,r0,lsr #16
+    bic r0,r0,#63
+    orr r0,r0,r2
+    bx lr
+visit_abort:
+    mov r0,#1
+visit_return:
+.endif
     ldmfd sp!,{r4-r11,lr}
     bx lr
 
@@ -455,8 +506,18 @@ route_go:
 .if V16
     ldr r0,[r4,#8]
     cmp r0,#17
-    ldrbeq r0,[r11,#1]
-    streq r0,[r4,#0x6d0]
+    bne visit_host
+    ldrb r2,[r11,#1]
+    bl visit_next
+    ldr r1,[r4,#0x6c8]
+    cmp r1,r0
+    bne route_wait
+    str r0,[r4,#0x6d0]
+    mov r0,#360
+    str r0,[r4,#0x6d4]
+visit_host:
+    mov r0,#0
+    str r0,[r4,#0x6dc]
 .endif
     cmp r7,#9
     bne route_load

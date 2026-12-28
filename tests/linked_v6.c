@@ -376,6 +376,30 @@ int main(int argc, char **argv) {
         }
 #endif
         if (frame >= ROUTE_START && frame < ROUTE_END) {
+#if defined(COOP_V16) && defined(VISIT_TIMEOUT)
+            // Suppress the guest reset witness during the first corridor load.
+            // CPU execution, serial exchanges and both watchdogs remain live.
+            if (frame >= 650 && frame < 1080)
+                c[1]->busWrite32(c[1], 0x030066dc, 0);
+            if (frame == 820) {
+                CHECK(H(0, 0x66d0) == 98 && H(1, 0x66d0) == 66);
+                CHECK(H(0, 0x66d4) && H(1, 0x66d4));
+                CHECK(!R(0, 0x60d0) && !R(1, 0x60d0));
+            }
+            if (frame == 1350) {
+                for (int i = 0; i < 2; ++i) {
+                    CHECK(!H(i, 0x6000));
+                    CHECK(!(c[i]->busRead16(c[i], 0x0400010e) & 128));
+                    CHECK(!(c[i]->busRead16(c[i], 0x04000200) & 0xc0));
+                    void *after = snapshot(c[i]);
+                    CHECK(!memcmp(before[i], after, 32768));
+                    free(after);
+                    free(before[i]);
+                }
+                fprintf(stderr, "PASS missing corridor arrival: reset, IRQ cleanup, saves\n");
+                return 0;
+            }
+#endif
             checkRoute();
 #ifdef ENCOUNTER_STRESS
             unsigned input[2] = {keys(0), keys(1)};

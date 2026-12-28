@@ -5,11 +5,13 @@ version=${1:-15}
 case "$version" in
     6) mode=-UCOOP_V7 ;;
     7|8|9|10|11|12|13|14|15|16) mode=-DCOOP_V$version ;;
-    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14|15|16]' >&2; exit 2 ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14|15|16] [stress|timeout]' >&2; exit 2 ;;
 esac
 rom=dist/Fusion-Overdrive-v$version.gba
 stress=
-if [ "${2:-}" = stress ]; then
+if [ "${2:-}" = timeout ] && [ "$version" = 16 ] && [ "$#" = 2 ]; then
+    mode="$mode -DVISIT_TIMEOUT"
+elif [ "${2:-}" = stress ]; then
     case "$1" in
         8|11) monitor=tests/stress_v$1.py ;;
         13) test "$#" -eq 2 || { echo 'v13 stress takes no options' >&2; exit 2; } ;;
@@ -31,7 +33,7 @@ echo "0aa766c19087ae34ad23d85889e540c80a459f9de49ea1b76efee160bbb7aadf  $work/mg
 tar -xzf "$work/mgba.tar.gz" -C "$src" --strip-components=1
 cmake -S "$src" -B "$work/build" -DLIBMGBA_ONLY=ON -DM_CORE_GB=OFF -DCMAKE_BUILD_TYPE=Release >&2
 cmake --build "$work/build" --target mgba -j4 >&2
-cc $stress "$mode" -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
+cc $stress $mode -O2 -Wall -DNDEBUG -DM_CORE_GBA -DUSE_PTHREADS -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD \
     -I"$src/include" -I"$work/build/include" tests/linked_v6.c \
     "$work/build/libmgba.a" -lm -pthread -o "$work/linked"
 if [ "$stress" = -DENCOUNTER_STRESS ]; then
