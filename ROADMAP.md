@@ -1,6 +1,6 @@
 # Fusion Overdrive — Full co-op roadmap
 
-**Current playtest — v15; fallback — v14** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
+**Current playtest — v15 · opt-in experiment — v16 · fallback — v14** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
 
 ## Goal and baseline
 
@@ -14,13 +14,15 @@ Both consoles start at the ship with normal equipment. The playable route reache
 
 ## Proposed release sequence
 
-The [opt-in v16 burst experiment](docs/link-bursts.md) adds a guest exit echo. Full arrival confirmation and native area identities are still pending.
+**Merged in [#37](https://github.com/Algernon132/Fusion/pull/37)** — v16 schedules up to four exchanges per burst and checks the guest’s exit choice. It covers the same route as v15. Read the [transport handoff](docs/link-bursts.md#contributor-handoff) before changing timing. No Mega Man Zero 2 ROM is needed.
+
+**Next milestone** — Make one existing door safe in both directions before adding rooms. Delay the guest load, repeat a stale acknowledgment and drop the final confirmation. Require both peers to agree on the same visit before restoring control, with a bounded recovery path on failure. See the [transition design](docs/coop-architecture.md).
 
 See [co-op architecture](docs/coop-architecture.md) for the current implementation, planned interfaces and verification criteria. Release numbers are planning targets. F-numbers below identify workstreams.
 
 | Target | Playable milestone |
 |---|---|
-| v16 | Replace the five-bit room limit with native identities. Confirm both arrivals before resuming. Document memory ownership and measure link traffic. |
+| v16 follow-up | Replace the five-bit room limit with native identities. Confirm both arrivals before resuming. Measure pose latency and check IRQ cleanup on failure. |
 | v17 | Reach Missile Data through normal progression and retain the shared unlock after backtracking. |
 | v18 | Reuse actor policies across rooms and synchronize required environmental changes. |
 | v19 | Complete Arachnus, Core-X absorption and the Morph Ball reward once for both players. |
@@ -46,11 +48,11 @@ Check live GitHub claims before starting. The table records the v13 review and o
 |---|---|---|---|---|
 | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1) | Record v4 baseline and reproducible linked-emulator test harness | M | — | Complete in [PR #17](https://github.com/Algernon132/Fusion/pull/17). Independent linked baseline and modeled faults |
 | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Publish engine hook, memory and ownership contract | M | — | Complete in [PR #18](https://github.com/Algernon132/Fusion/pull/18). Preserve the documented limits on unverified memory |
-| [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Design versioned reliable link transport and state synchronization | L | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1), [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Reference model in [PR #19](https://github.com/Algernon132/Fusion/pull/19). Verify reliable delivery and room epochs in game |
+| [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Design versioned reliable link transport and state synchronization | L | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1), [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Reference model in [PR #19](https://github.com/Algernon132/Fusion/pull/19). v16 burst counts measured. Verify reliable delivery and room epochs in game |
 | [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Session lifecycle, lobby, roles and deterministic reconnect | L | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Reattach tested in mGBA. Verify stale sessions and safe abort |
 | [F05 / #5](https://github.com/Algernon132/Fusion/issues/5) | Harden second-player movement representation and graphics | L | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Remote movement works. Check pose coverage and crowded scenes |
 | [F06 / #8](https://github.com/Algernon132/Fusion/issues/8) | Synchronize room actors and enemies under host authority | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Selected encounters share HP. Generalize spawn, AI and despawn authority |
-| [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) | Coordinate room transitions, spawn and camera independence | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Host-led route works. Test lost transitions, backtracking and explicit acknowledgment |
+| [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) | Coordinate room transitions, spawn and camera independence | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | v16 echoes exit selection. Confirm both loads and handle lost or stale messages |
 | [F08 / #9](https://github.com/Algernon132/Fusion/issues/9) | Implement projectiles, authoritative hits and multiplayer damage | XL | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F06 / #8](https://github.com/Algernon132/Fusion/issues/8) | Projectiles and shared damage work in selected fights. Verify hit attribution and rewards |
 | [F09 / #10](https://github.com/Algernon132/Fusion/issues/10) | Synchronize pickups, upgrades and shared progression state | XL | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) | Implement shared pickups and durable unlocks |
 | [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) | Adapt scripted progression, gates and interactive world events | XL | [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10) | Both Navigation briefings work. Synchronize story flags and gates |

@@ -30,3 +30,16 @@ At startup offset 42 in linked mGBA 0.11.0, frames 3200–3599 covered guest fir
 The linked run reached the second briefing, upper lift side room and central shaft return, then compared story saves after exit. Treat the timing as experimental. Next check long interrupt masking, lost echoes, mixed versions, disconnects, audio and hardware timing. Keep diagnostic bytes out of authoritative state until sequence and integrity checks exist.
 
 With both cores starting together (offset 0), each recorded 400 gameplay words, 1,200 extra words and zero rejects during the same window. Both completed the route and passed the timer and IE checks on return to the menu. The difference between offsets makes startup phase an important compatibility test.
+
+## Contributor handoff
+
+The US Mega Man Zero 2 ROM is unnecessary for building, testing or extending Fusion. The observations above came from separate inspection of A62E. They describe a scheduling pattern. They do not establish how that game handles campaign progression, reconnects or safe room changes. The 12/2/2 split belongs to the reference game. Keep Fusion’s wire format independent and do not commit reference binaries or disassembly.
+
+| Question | Where to look | What to preserve |
+|---|---|---|
+| Who starts transfers? | [burst.s](../burst.s), [coop_v5.s](../coop_v5.s) | Host sets the pace. Keep interrupt work bounded and leave native loads to gameplay. |
+| How do I diagnose loss? | IWRAM base `0x030066a0` in Link Mode | Compare counter deltas at +0x14 (primary), +0x18 (extras) and +0x1c (errors) on **each** core over the same window. Count primary delivery separately. |
+| What does the echo prove? | [campaign.s](../campaign.s), received +0x28 and local +0x30 | The guest chose an exit. Reusing the same door can produce the same value on a later visit. Never use it alone to release a post-load barrier. |
+| Where should recovery be tested? | [linked encounter checks](../tests/linked_encounter.h) and [architecture](coop-architecture.md) | Compare native area, room, entrance and visit on both cores. On abort check the timer, interrupt vector, interrupt enables and story saves. |
+
+Without any ROM, start with `python -m unittest discover -s tests` and model duplicate, missing and delayed messages. With a clean US Fusion image, use the commands at the top of this page. Compare offsets 0 and 42 for timing changes. The counts above are prior measurements, not fixed pass thresholds. Record the emulator version, offset, frame range and actual arrival state. A passing Python model alone cannot establish linked gameplay behavior.

@@ -4,13 +4,15 @@
 
 See [v16 transport trials](link-bursts.md) for the opt-in prototype and its measured limits.
 
-The v15 branch in [PR #35](https://github.com/Algernon132/Fusion/pull/35) builds a table of 62 directed connections from 205 Main Deck door records. The supported set contains 30 native rooms. Arachnus practice consumes an additional route ID. Zero is reserved, so all 31 usable five-bit IDs are assigned.
+The v15 builder merged in [PR #35](https://github.com/Algernon132/Fusion/pull/35) builds a table of 62 directed connections from 205 Main Deck door records. The supported set contains 30 native rooms. Arachnus practice consumes an additional route ID. Zero is reserved, so all 31 usable five-bit IDs are assigned.
 
 The linked mGBA run covered the ship, both Navigation briefings, the Quarantine Bay encounter and a Habitation lift round trip. Walking left immediately after the return briefing stalled in native room 16 at event 3, including when firing. The right exit worked. Check the intended event order before changing the threshold. Graph reachability alone cannot establish that a hatch opens, a landing is safe or an ability is granted.
 
+The v16 guest echoes an exit choice before completing its native load. There is no proof of arrival yet. See the [contributor handoff](link-bursts.md#contributor-handoff) for the measured behavior and code locations.
+
 The following sections describe proposed changes. The [roadmap](../ROADMAP.md) tracks their order.
 
-## v16 room identity and transport
+## Room identity and transport after the v16 experiment
 
 Identify a room by native area and room number. Identify a crossing by its source room, source door, destination room, destination entrance and spawn policy. Keep practice mode separate so two visits to native room 38 cannot accidentally share campaign rewards. Distinguish parallel doors even when they reach the same room.
 
