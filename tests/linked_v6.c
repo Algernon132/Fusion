@@ -310,7 +310,9 @@ static void checkSentinel(void) {
 }
 #endif
 
-#ifdef COOP_STRESS
+#if defined(COOP_STRESS) && defined(COOP_V11)
+#include "stress_v11.h"
+#elif defined(COOP_STRESS)
 #include "stress_v8.h"
 #endif
 
@@ -347,6 +349,13 @@ int main(int argc, char **argv) {
     for (frame = 0; timeline() < 1300; ++frame) {
         int tick = timeline();
 #ifdef COOP_V10
+#ifdef COOP_STRESS
+        if (frame == 470) {
+            checkRoute();
+            routeStress(before, atoi(argv[4]), atoi(argv[6]));
+            break;
+        }
+#endif
         if (frame >= ROUTE_START && frame < ROUTE_END) {
             checkRoute();
             advance();
@@ -397,7 +406,7 @@ int main(int argc, char **argv) {
         }
         if (frame == 390 || tick == 456 || tick == 545 || tick == 1010)
             linked();
-#ifdef COOP_STRESS
+#if defined(COOP_STRESS) && !defined(COOP_V11)
         if (frame == 390) {
             soak(before, atoi(argv[4]), strtoul(argv[5], NULL, 10), atoi(argv[6]));
             break;
