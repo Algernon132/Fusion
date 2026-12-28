@@ -15,12 +15,9 @@ route_room:
     movne r0,#10
     bx lr
 route_room_lookup:
-    ldr r2,=v15_room_table
-    add r2,r2,#86
     ldr r3,=v15_room_table
     add r3,r3,r1
-    cmp r3,r2
-    movhi r0,#0
+    cmp r1,#ROOM_LAST
     bxhi lr
     ldrb r0,[r3]
     bx lr
@@ -133,6 +130,22 @@ route_tick:
     cmp r7,#0
     beq route_wait
 
+
+    ; The native lift tile opens into a pit. Place both players on the
+    ; right landing before applying normal partner separation.
+    cmp r7,#11
+    cmpne r7,#12
+    ldreq r0,[r4,#0xdc]
+    cmpeq r0,#24
+    bne journey_separate
+    mov r0,#864
+    strh r0,[r5,#0x16]
+    cmp r7,#11
+    moveq r0,#1136
+    movne r0,#480
+    strh r0,[r5,#0x18]
+journey_separate:
+    ; Separate both arrivals on the first controllable frame.
     ldr r0,[r4,#0xdc]
     cmp r0,#24
     ldreq r1,[r4,#0xe0]
@@ -155,7 +168,10 @@ route_station:
     ldr r0,[r4,#0xe4]
     and r1,r0,#255
     cmp r1,r7
-    beq route_station_stage
+    bne route_station_new
+    cmp r0,#256
+    bhs route_station_stage
+route_station_new:
     mov r0,r7
     str r0,[r4,#0xe4]
     mov r1,#608
@@ -190,7 +206,23 @@ route_encounter:
     cmp r7,#9
     beq route_enemy
     cmp r7,#10
-    beq route_enemy
+    bne check_boss
+    ldr r1,[r4,#0xdc]
+    cmp r1,#24
+    bne route_enemy
+    ; Start below the one-way wall so both cameras trigger the same reveal.
+    mov r1,#3072
+    strh r1,[r5,#0x16]
+    mov r1,#1600
+    ldr r2,=0x03001310
+    mov r3,#1
+    strb r3,[r2,#11]
+    ; A practice attempt starts at the current capacity, never above it.
+    ldrh r3,[r2,#2]
+    strh r3,[r2]
+    strh r1,[r5,#0x18]
+    b route_enemy
+check_boss:
     cmp r7,#24
     bne route_freshness
 route_enemy:
@@ -215,6 +247,10 @@ route_freshness:
     blo route_wait
     ldr r0,[r4,#0xc4]
     and r1,r0,#31
+    ; A guest can finish loading while the host is counting down.
+    ldr r2,[r4,#0xd4]
+    cmp r2,#0
+    bne route_departure_pending
     cmp r7,r1
     bne route_wait
     mov r11,r0
@@ -314,6 +350,10 @@ route_target_loop:
     beq route_target_normal
     tst r8,#4
     beq route_target_next
+    cmp r7,#9
+    bne route_target_key
+    tst r8,#512
+    beq route_target_next
 route_target_key:
     ldrb r0,[r3,#2]
     tst r8,r0
@@ -340,6 +380,19 @@ route_target_key:
     cmp r10,r0
     bhi route_target_next
 route_target_found:
+    ; Keep the narrow v14 walking thresholds in quarter pixels.
+    ldrb r0,[r3,#3]
+    cmp r0,#0
+    bne route_selected
+    ldrb r0,[r3,#8]
+    ldrh r1,[r5,#0x16]
+    cmp r0,#2
+    bne route_selected
+    cmp r7,#13
+    beq route_selected
+    cmp r1,#196
+    bhi route_target_next
+route_selected:
     ldrb r2,[r3,#1]
     bx lr
 route_target_normal:
@@ -380,13 +433,47 @@ route_go:
     cmp r2,#0
     beq route_done
     mov r11,r2
+    cmp r7,#9
+    bne route_load
+    ldrb r0,[r11,#1]
+    cmp r0,#10
+    bne return_bay
+    mov r0,#10
+    strb r0,[r6,#0x2d]
+    mov r0,#9
+    ldr r1,=0x03000b87
+    strb r0,[r1]
+    b route_load
+return_bay:
+    ldr r0,=0x03000b87
+    ldrb r0,[r0]
+    cmp r0,#2
+    moveq r0,#0
+    streq r0,[r4,#0xe4]
+route_load:
     ldrb r0,[r11,#9]
     ldrb r1,[r11,#8]
+route_door:
+    ; Leave the console stance before dragging an idle partner through a hatch.
+    ldrb r3,[r5,#1]
+    cmp r3,#58
+    moveq r3,#0
+    strbeq r3,[r5,#1]
     ldr r3,[r4,#8]
     str r3,[r4,#0xe0]
+    ; The fade uses the source camera row even when a partner is far away.
     ldr r3,=0x0300122a
-    mov ip,#128
+    cmp r0,#38
+    moveq ip,#2048
+    movne ip,#128
+    cmp r0,#28
+    moveq ip,#1408
+    cmp r0,#19
+    moveq ip,#768
+    cmp r0,#18
+    moveq ip,#768
     strh ip,[r3]
+    ; Align the guest to the local exit before the native fade and room load.
     add r3,r0,#1
     mov r3,r3,lsl #6
     sub r3,r3,#1
@@ -395,13 +482,14 @@ route_go:
     moveq r3,#200
     movne r3,r1,lsl #6
     subne r3,r3,#8
+    cmp r1,#17
+    moveq r3,#1152
     strh r3,[r5,#0x16]
-    mov r3,#16
+    cmp r1,#2
+    cmpne r1,#17
+    moveq r3,#32
+    movne r3,#16
     strh r3,[r5,#0x12]
-    ldrb r3,[r5,#1]
-    cmp r3,#58
-    moveq r3,#0
-    strbeq r3,[r5,#1]
     ldr ip,=0x08069185
     mov lr,pc
     bx ip

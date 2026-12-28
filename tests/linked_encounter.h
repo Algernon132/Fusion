@@ -1,3 +1,8 @@
+#ifdef COOP_V15
+#define NAV_STAGE(i) R(i, 0x60e5)
+#else
+#define NAV_STAGE(i) R(i, 0x60e4)
+#endif
 // Controller inputs only, including the two optional shaft shortcuts.
 #ifdef COOP_V14
 enum { ROUTE_START = 380, ROUTE_END = 10200 };
@@ -28,7 +33,7 @@ static unsigned routeKeys(int i) {
     if (frame < 4020) return i ? 0 : KEY(RIGHT) | ((frame >= 3770 && frame < 3810) ? KEY(A) : 0);
     if (frame < 4090) return i ? 0 : KEY(SELECT) | KEY(UP);
     if (frame < 4270) return i ? 0 : KEY(SELECT) | KEY(DOWN);
-    if (R(i, 0x2d) == 16 && R(i, 0x60e4) != 2) return frame % 12 < 4 ? KEY(A) : 0;
+    if (R(i, 0x2d) == 16 && NAV_STAGE(i) != 2) return frame % 12 < 4 ? KEY(A) : 0;
     if (i) return 0;
     if (frame < 8990) return R(i, 0x2d) == 16 ? KEY(RIGHT) : KEY(UP) | KEY(SELECT);
     if (frame < 9210) return KEY(RIGHT);
@@ -47,7 +52,7 @@ static unsigned routeKeys(int i) {
 static void checkRoute(void) {
     for (int i = 0; i < 2; ++i) {
         if (frame == 2440)
-            CHECK(R(i, 0x2d) == 16 && R(i, 0x60e4) == 2);
+            CHECK(R(i, 0x2d) == 16 && NAV_STAGE(i) == 2);
         if (frame == 3120) {
             CHECK(R(i, 0x2d) == 71 && R(i, 0x60d0));
             CHECK(R(i, 0x1cd) == 118 && H(i, 0x1c4) == 4);
@@ -58,11 +63,11 @@ static void checkRoute(void) {
             CHECK(H(i, 0x6688) == (i ? 4 : 0) && H(i, 0x668c) == (i ? 0 : 4));
         }
 #ifdef COOP_V14
-        if (frame == 4800) CHECK(R(i, 0x2d) == 16 && R(i, 0x60e4) == 1);
+        if (frame == 4800) CHECK(R(i, 0x2d) == 16 && NAV_STAGE(i) == 1);
         if (frame == 9160 || frame == 9490 || frame == 9730 || frame == 10100) {
             int room = frame == 9160 ? 11 : frame == 9490 ? 76 : frame == 9730 ? 75 : 18;
             CHECK(R(i, 0x2d) == room && R(i, 0x60d0));
-            CHECK(R(i, 0xb87) == 3 && R(i, 0x60e4) == 2);
+            CHECK(R(i, 0xb87) == 3 && NAV_STAGE(i) == 2);
             CHECK(!H(i, 0x131a));
         }
 #else

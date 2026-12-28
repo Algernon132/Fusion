@@ -4,11 +4,12 @@ import unittest
 
 from build import make_ips, patch_records
 from test_coop_v5 import Cable, Endpoint, IO, SAMUS, STATE, runtime
+from test_campaign_route import fixture
 from test_navigation import V12, DEST
 from test_route import INPUT, ROOM, step
 
 V13 = runtime(13)
-V15 = runtime(15)
+V15 = runtime(15, rom=fixture())
 ACTOR = 0x030001B0
 HP = ACTOR + 20
 EVENT = 0x03000B87

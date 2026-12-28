@@ -8,6 +8,8 @@ The goal is a two-player linked co-op modification that can support a continuous
 
 Both consoles start at the ship with normal equipment. The playable route reaches Quarantine Bay via Navigation. Hornoad damage is shared. The optional Arachnus shortcut grants practice missiles and skips intervening progression. See the [playtest instructions](README.md#release-history).
 
+**v15 native connections** — The local build resolves door pairs from the Main Deck table. The room allowlist and co-op policy still determine supported exits. Keep new room pairs traceable to the verified local input. Test actual linked arrival and return before describing a graph path as playable.
+
 **v14 playtest** — The return to Navigation now runs the second briefing after the bay victory. The central shaft connects to both lift landings and the eastern side room. The new branch is optional. See the [controller route](README.md#release-history).
 
 ## Next milestones

@@ -78,136 +78,101 @@ def edge(source, destination, key, x, y, *, x_end=None, y_end=None,
     )
 
 
-EDGES = (
-    edge(1, 2, LEFT, 2, 7, y_end=10),
-    edge(2, 1, RIGHT, 31, 7, y_end=10),
-    edge(2, 3, LEFT, 2, 5, y_end=8),
-    edge(3, 2, RIGHT, 16, 35, y_end=38),
-    edge(3, 4, LEFT, 2, 5, y_end=8),
-    edge(4, 3, RIGHT, 31, 5, y_end=8),
-    edge(4, 5, LEFT, 2, 5, y_end=8),
-    edge(5, 4, RIGHT, 16, 35, y_end=38),
-    edge(5, 6, LEFT, 2, 35, y_end=38),
-    edge(5, 7, LEFT, 2, 15),
-    edge(5, 11, LEFT, 2, 5, y_end=8, min_event=3),
-    edge(5, 14, RIGHT, 16, 16, y_end=19, min_event=3),
-    edge(6, 5, RIGHT, 16, 5, y_end=8),
-    edge(6, 7, LEFT, 2, 5, y_end=8),
-    edge(7, 5, RIGHT, 31, 5),
-    edge(7, 6, RIGHT, 16, 25, y_end=28),
-    edge(7, 8, LEFT, 2, 5, y_end=8),
-    edge(8, 7, RIGHT, 31, 5, y_end=8),
-    edge(8, 9, RIGHT, 17, 16, y_end=19),
-    edge(8, 26, LEFT, 2, 5, y_end=8),
-    edge(9, 8, RIGHT, 31, 6, y_end=9),
-    edge(9, 10, UP, 0, 0, shortcut=True, min_event=2),
-    edge(11, 5, RIGHT, 16, 15, y_end=18),
-    edge(11, 12, UP, 8, 2, shortcut=True),
-    edge(12, 11, DOWN, 8, 21, shortcut=True),
-    edge(12, 13, RIGHT, 16, 5, y_end=8),
-    edge(13, 12, LEFT, 2, 5, y_end=8),
-    edge(14, 5, LEFT, 2, 6, y_end=9),
-    edge(14, 15, RIGHT, 16, 5, y_end=8),
-    edge(15, 14, LEFT, 2, 5, y_end=8),
-    edge(15, 16, RIGHT, 16, 5, y_end=8),
-    edge(16, 15, LEFT, 2, 25, y_end=28),
-    edge(16, 17, RIGHT, 16, 5, y_end=8),
-    edge(16, 25, RIGHT, 31, 24, y_end=26),
-    edge(17, 16, LEFT, 2, 5, y_end=8),
-    edge(17, 18, RIGHT, 16, 5, y_end=8),
-    edge(18, 17, LEFT, 2, 15, y_end=18),
-    edge(18, 19, UP, 16, 5, y_end=8, shortcut=True),
-    edge(19, 18, DOWN, 2, 15, y_end=18),
-    edge(19, 20, UP, 8, 2, shortcut=True),
-    edge(20, 19, DOWN, 8, 21, shortcut=True),
-    edge(20, 21, LEFT, 2, 5, y_end=8),
-    edge(21, 20, RIGHT, 31, 25, y_end=28),
-    edge(21, 22, RIGHT, 46, 15, y_end=17),
-    edge(21, 31, LEFT, 2, 15, y_end=18),
-    edge(22, 21, LEFT, 2, 5, y_end=7),
-    edge(22, 23, DOWN, 16, 68, y_end=70),
-    edge(23, 22, LEFT, 2, 18, y_end=20),
-    edge(23, 24, RIGHT, 31, 15, y_end=18, min_event=9),
-    edge(24, 23, RIGHT, 32, 15, y_end=18),
-    edge(24, 25, LEFT, 2, 24, y_end=26),
-    edge(25, 16, LEFT, 2, 4, y_end=6),
-    edge(25, 24, RIGHT, 46, 4, y_end=6),
-    edge(26, 8, RIGHT, 31, 5, y_end=8),
-    edge(26, 27, LEFT, 2, 5, y_end=8),
-    edge(27, 26, RIGHT, 16, 5, y_end=8),
-    edge(27, 28, DOWN, 8, 17, shortcut=True),
-    edge(28, 27, UP, 8, 2, shortcut=True),
-    edge(28, 29, UP, 8, 2, shortcut=True),
-    edge(29, 28, DOWN, 8, 21, shortcut=True),
-    edge(29, 30, RIGHT, 16, 5, y_end=8, min_event=7),
-    edge(30, 8, RIGHT, 31, 5, y_end=8),
-    edge(30, 29, LEFT, 2, 5, y_end=8),
-    edge(31, 21, RIGHT, 16, 5, y_end=8),
-    edge(1, 2, LEFT, 0, 0, shortcut=True),
-    edge(2, 3, UP, 0, 0, shortcut=True),
-    edge(3, 4, UP, 0, 0, shortcut=True),
-    edge(3, 2, DOWN, 0, 0, shortcut=True),
-    edge(4, 5, LEFT, 0, 0, shortcut=True),
-    edge(5, 11, UP, 0, 0, shortcut=True, min_event=3),
-    edge(5, 14, RIGHT, 0, 0, shortcut=True, min_event=3),
-    edge(7, 8, DOWN, 0, 0, shortcut=True),
-    edge(8, 9, DOWN, 0, 0, shortcut=True),
-    edge(8, 26, LEFT, 0, 0, shortcut=True),
-    edge(14, 15, RIGHT, 0, 0, shortcut=True),
-    edge(16, 17, RIGHT, 0, 0, shortcut=True),
-    edge(17, 18, RIGHT, 0, 0, shortcut=True),
-    edge(19, 20, UP, 0, 0, shortcut=True),
-    edge(20, 21, LEFT, 0, 0, shortcut=True),
-    edge(21, 22, RIGHT, 0, 0, shortcut=True),
-    edge(21, 31, LEFT, 0, 0, shortcut=True),
-    edge(22, 23, DOWN, 0, 0, shortcut=True),
-    edge(23, 24, RIGHT, 0, 0, shortcut=True, min_event=9),
-    edge(26, 27, LEFT, 0, 0, shortcut=True),
-    edge(27, 28, DOWN, 0, 0, shortcut=True),
-    edge(29, 30, RIGHT, 0, 0, shortcut=True, min_event=7),
-    edge(30, 8, RIGHT, 0, 0, shortcut=True),
-)
+# Only co-op policy lives here. Each shortcut inherits the actual source
+# door of its ordinary transition. Route 10 is a practice-only exception.
+SHORTCUTS = {
+    (3, 4): UP, (3, 2): DOWN, (5, 11): UP, (5, 14): RIGHT,
+    (7, 8): UP, (7, 6): DOWN, (8, 7): UP, (8, 9): DOWN,
+    (8, 26): LEFT, (11, 12): UP, (12, 11): DOWN,
+    (14, 15): RIGHT, (16, 17): RIGHT, (17, 18): RIGHT,
+    (18, 19): UP, (19, 20): UP, (20, 19): DOWN, (20, 21): LEFT,
+    (21, 22): RIGHT, (21, 31): LEFT, (22, 23): DOWN,
+    (23, 24): RIGHT, (26, 27): LEFT, (27, 28): DOWN,
+    (28, 29): UP, (29, 28): DOWN, (29, 30): RIGHT, (30, 8): RIGHT,
+}
+MIN_EVENT = {(5, 11): 3, (5, 14): 3, (8, 26): 3,
+             (23, 24): 9, (25, 24): 9, (29, 30): 7}
+POINTERS = 0x79B894
 
 
 def native_room_table():
     table = [0] * (max(room.native for room in ROOMS) + 1)
     for room in ROOMS:
-        if table[room.native] and table[room.native] not in (10, 24):
-            raise ValueError(f"Duplicate native room mapping for {room.native}")
-        if room.native != 38:
-            table[room.native] = room.route
+        if room.route == 10:
+            continue
+        if table[room.native] or not 1 <= room.route <= 31:
+            raise ValueError("Invalid room mapping")
+        table[room.native] = room.route
     return table
 
 
-def validate():
-    routes = {room.route for room in ROOMS}
-    for record in sorted(EDGES, key=lambda record: (record.source, record.flags)):
-        if record.source not in routes or record.destination not in routes:
-            raise ValueError(f"Unknown route edge {record}")
-        if record.key not in (LEFT, RIGHT, UP, DOWN):
-            raise ValueError(f"Invalid edge key {record.key}")
-        if record.min_event > record.max_event:
-            raise ValueError(f"Invalid event range {record}")
-        for name in ("x_start", "x_end", "y_start", "y_end",
-                     "door_x", "door_y", "min_event", "max_event"):
-            if not 0 <= getattr(record, name) <= 255:
-                raise ValueError(f"Edge {name} is out of range: {record}")
-        if record.x_start > record.x_end or record.y_start > record.y_end:
-            raise ValueError(f"Invalid coordinate range {record}")
+def read_doors(rom):
+    """Read the US Main Deck table, bounded by the next area's pointer."""
+    import struct
+    start, end = struct.unpack_from("<II", rom, POINTERS)
+    start -= 0x08000000
+    end -= 0x08000000
+    if not 0 <= start < end <= len(rom) or (end-start) % 12:
+        raise ValueError("Invalid door table bounds")
+    doors = []
+    for offset in range(start, end, 12):
+        row = rom[offset:offset+12]
+        if not row[0]:
+            return doors
+        doors.append(row)
+    raise ValueError("Missing door terminator")
 
 
-def assembly():
-    validate()
-    room_table = native_room_table()
-    records = (
-        "\n.align 4\nv15_room_table:\n.byte "
-        + ", ".join(str(value) for value in room_table)
-        + "\n.align 4\nv15_edge_table:\n"
-    )
-    for record in sorted(EDGES, key=lambda record: (record.source, record.flags)):
-        records += ".byte " + ", ".join(str(getattr(record, field)) for field in (
-            "source", "destination", "key", "flags", "x_start", "x_end",
-            "y_start", "y_end", "door_x", "door_y", "min_event", "max_event",
-        )) + "\n"
-    return records + ".byte 0xff, 0xff\n.ltorg\n"
+def connections(doors):
+    """Follow destination indices only within the supported room set."""
+    rooms = {room.native: room.route for room in ROOMS if room.route != 10}
+    seen = set()
+    for row in doors:
+        _, room, x, right, y, bottom, target, facing = row[:8]
+        if not target or room not in rooms:
+            continue
+        if target >= len(doors) or x > right or y > bottom:
+            raise ValueError("Invalid native door")
+        other = doors[target][1]
+        if other not in rooms:
+            continue
+        pair = rooms[room], rooms[other]
+        if pair in seen:
+            raise ValueError(f"Multiple doors need a selector for {pair}")
+        seen.add(pair)
+        minimum = MIN_EVENT.get(pair, 0)
+        if right == x:
+            # Horizontal hatches use the signed entry offset for direction.
+            key = LEFT if facing < 128 else RIGHT
+            lo, hi = (x, x+1) if key == LEFT else (x-2, x)
+            if pair == (13, 12):
+                hi = x+2  # closed station hatch
+            if pair == (8, 9):
+                lo, hi = x-1, x+1
+            yield edge(*pair, key, lo, y, x_end=hi, y_end=bottom+1,
+                       door_x=x, door_y=bottom, min_event=minimum)
+        if pair in SHORTCUTS:
+            yield edge(*pair, SHORTCUTS[pair], x, bottom, shortcut=True,
+                       min_event=minimum)
 
+
+def assembly(rom):
+    records = list(connections(read_doors(rom)))
+    # Practice deliberately enters via the antechamber's real boss door.
+    boss = next(r for r in records if (r.source, r.destination) == (23, 24))
+    records.append(edge(9, 10, UP, boss.door_x, boss.door_y, shortcut=True))
+    table = native_room_table()
+    lines = [".align 4", "v15_room_table:",
+             ".byte " + ", ".join(map(str, table)), ".align 4", "v15_edge_table:"]
+    keys = set()
+    for r in sorted(records, key=lambda r: (r.source, -r.flags)):
+        if r.flags:
+            if (r.source, r.key) in keys:
+                raise ValueError("Ambiguous shortcut")
+            keys.add((r.source, r.key))
+        fields = (r.source, r.destination, r.key, r.flags, r.x_start, r.x_end,
+                  r.y_start, r.y_end, r.door_x, r.door_y, r.min_event, r.max_event)
+        if not all(0 <= n <= 255 for n in fields):
+            raise ValueError("Door record out of range")
+        lines.append(".byte " + ", ".join(map(str, fields)))
+    return "\n" + "\n".join(lines + [".byte 255, 255", ".ltorg", ""])

@@ -1,74 +1,55 @@
-"""Validate the generated v15 campaign graph and its native transition data."""
+"""Exercise the reader using invented door coordinates and optional US input."""
+import os
+from pathlib import Path
+import struct
 import unittest
-from collections import defaultdict, deque
 
-from campaign_route import EDGES, ROOMS, assembly, native_room_table
+from campaign_route import POINTERS, ROOMS, SHORTCUTS, assembly, connections, read_doors
+
+
+def fixture():
+    native = {r.route: r.native for r in ROOMS}
+    rows = [bytes([1]) + bytes(11)]
+    for source, dest in SHORTCUTS:
+        # Each record points at its partner, including one-way source doors.
+        rows.append(bytes([1, native[source], 5, 5, 4, 7, len(rows)+1, 224]) + bytes(4))
+        rows.append(bytes([1, native[dest]]) + bytes(10))
+    rows.append(bytes(12))
+    rom = bytearray(POINTERS+8)
+    struct.pack_into("<II", rom, POINTERS, 0x08000000, 0x08000000+12*len(rows))
+    rom[:12*len(rows)] = b"".join(rows)
+    return rom
 
 
 class CampaignRouteTests(unittest.TestCase):
-    def setUp(self):
-        self.edges = defaultdict(list)
-        for record in EDGES:
-            self.edges[record.source].append(record)
+    def test_native_coordinates_and_target(self):
+        rom = fixture()
+        rom[12+5] = 12
+        first = next(connections(read_doors(rom)))
+        self.assertEqual((first.source, first.destination, first.door_y), (3, 4, 12))
+        rom[24+1] = 0
+        self.assertEqual(next(connections(read_doors(rom))).destination, 1)
 
-    def find_path(self, source, destination):
-        queue = deque([(source, [])])
-        seen = {source}
-        while queue:
-            room, path = queue.popleft()
-            if room == destination:
-                return path
-            for record in self.edges[room]:
-                if record.destination in seen:
-                    continue
-                seen.add(record.destination)
-                queue.append((record.destination, path + [record.destination]))
-        return []
+    def test_bad_bounds_and_target(self):
+        rom = fixture()
+        rom[18] = 255
+        with self.assertRaises(ValueError):
+            assembly(rom)
+        rom[POINTERS:POINTERS+4] = bytes(4)
+        with self.assertRaises(ValueError):
+            read_doors(rom)
 
-    def test_native_room_map_and_exact_records_are_valid(self):
-        table = native_room_table()
-        for room in ROOMS:
-            if room.native != 38:
-                self.assertEqual(table[room.native], room.route)
-        assembly()
-        for record in EDGES:
-            fields = (
-                record.source, record.destination, record.key, record.flags,
-                record.x_start, record.x_end, record.y_start, record.y_end,
-                record.door_x, record.door_y, record.min_event, record.max_event,
-            )
-            self.assertTrue(all(0 <= value <= 255 for value in fields))
-            self.assertLessEqual(record.x_start, record.x_end)
-            self.assertLessEqual(record.y_start, record.y_end)
-
-    def test_graph_reaches_data_room_and_legitimate_arachnus(self):
-        to_data = self.find_path(1, 29)
-        self.assertGreater(len(to_data), 8)
-        self.assertIn(28, to_data)
-        to_boss = self.find_path(29, 24)
-        self.assertEqual(to_boss[-1], 24)
-        self.assertTrue(self.find_path(21, 31))
-        self.assertTrue(self.find_path(31, 21))
-
-    def test_non_practice_campaign_has_backtracking(self):
-        allowed_one_way = {(30, 8)}
-        pairs = {(record.source, record.destination) for record in EDGES}
-        missing = {
-            (source, destination)
-            for source, destination in pairs
-            if source != 9 and (destination, source) not in pairs
-        } - allowed_one_way
-        self.assertEqual(missing, set())
-
-    def test_progression_gates(self):
-        by_pair = {
-            (record.source, record.destination, record.flags): record
-            for record in EDGES
-        }
-        self.assertEqual(by_pair[(5, 14, 0)].min_event, 3)
-        self.assertEqual(by_pair[(23, 24, 0)].min_event, 9)
-        self.assertEqual(by_pair[(29, 30, 0)].min_event, 7)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    @unittest.skipUnless(os.getenv("FUSION_ROM"), "optional clean US ROM")
+    def test_us_campaign(self):
+        from build import verify_base
+        rom = Path(os.environ["FUSION_ROM"]).read_bytes()
+        verify_base(rom)
+        assembly(rom)
+        edges = list(connections(read_doors(rom)))
+        pairs = {(r.source, r.destination) for r in edges}
+        self.assertFalse(set(SHORTCUTS) - pairs)
+        for path in ([1,2,3,4,5,6,7,8,9,8,7,6,5,11,12,13,12,11,5],
+                     [8,26,27,28,29,30,8], [5,14,15,16,17,18,19,20,21,22,23,24]):
+            self.assertFalse(set(zip(path, path[1:])) - pairs)
+        self.assertNotIn((28, 27), pairs)
+        self.assertEqual([r.destination for r in edges if r.source == 28], [29])

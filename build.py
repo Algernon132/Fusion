@@ -12,7 +12,7 @@ VERSIONS = range(1, DEFAULT_VERSION + 1)
 def words(*values):
     return struct.pack("<" + "I" * len(values), *values)
 
-def patch_records(version):
+def patch_records(version, rom=None):
     # Offsets are relative to the ROM file, not the GBA memory map.
     records = [
         (0x28D2AC, struct.pack("<4H", 199, 199, 30, 30)),
@@ -41,7 +41,7 @@ def patch_records(version):
     if version >= 11:
         # Retain Start-to-skip without changing story progression or stats.
         from coop_build import assemble, validate_v5_layout
-        records = intro_records + assemble(version)
+        records = intro_records + assemble(version, rom=rom)
         validate_v5_layout(records, BASE_SIZE, vanilla_stats=True)
         return records
     records += intro_records + [
@@ -78,9 +78,12 @@ def make_ips(records):
         result += offset.to_bytes(3, "big") + len(data).to_bytes(2, "big") + data
     return bytes(result + b"EOF")
 
-def apply_records(base, records):
+def verify_base(base):
     if len(base) != BASE_SIZE or hashlib.sha1(base).hexdigest() != BASE_SHA1:
         raise ValueError("Input ROM must match the supported clean US revision (see README).")
+
+def apply_records(base, records):
+    verify_base(base)
     from coop_build import V5_EXT_OFFSET
     for offset, data in records:
         if offset == V5_EXT_OFFSET and base[offset:offset+len(data)] != b"\xff" * len(data):
@@ -97,9 +100,11 @@ def main():
                         help="Release to build (default %(default)s)")
     parser.add_argument("--out", type=Path, default=Path("dist"))
     args = parser.parse_args()
-    records = patch_records(args.version)
     try:
-        patched = apply_records(args.rom.read_bytes(), records)
+        base = args.rom.read_bytes()
+        verify_base(base)
+        records = patch_records(args.version, base)
+        patched = apply_records(base, records)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     name = "Fusion-Overdrive" + (f"-v{args.version}" if args.version > 1 else "")

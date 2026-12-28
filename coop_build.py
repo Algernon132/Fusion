@@ -184,7 +184,7 @@ smooth_remote_store:
     return source
 
 
-def assemble(version=4):
+def assemble(version=4, rom=None):
     if version not in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
         raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
@@ -233,8 +233,10 @@ def assemble(version=4):
         if version >= 13:
             link_source += "\n.ltorg\n" + Path(__file__).with_name("encounter.s").read_text()
         if version == 15:
-            from campaign_route import assembly
-            link_source += assembly()
+            from campaign_route import assembly, native_room_table
+            if rom is None:
+                raise ValueError("v15 requires a local door table")
+            link_source = f".equ ROOM_LAST,{len(native_room_table())-1}\n" + link_source + assembly(rom)
         link_source = flags + "\n".join(line.split(";")[0] for line in link_source.splitlines())
         link_code = bytes(Ks(KS_ARCH_ARM, KS_MODE_ARM).asm(link_source, V5_EXT_ADDR)[0])
         records.append((V5_EXT_OFFSET, link_code))

@@ -17,8 +17,8 @@ SEND = IO + 0x12A
 STOP = 0x03007000
 
 
-def runtime(version):
-    records = dict(assemble(version))
+def runtime(version, rom=None):
+    records = dict(assemble(version, rom=rom))
     base = records[ADDR - 0x08000000]
     ext = records[V5_EXT_ADDR - 0x08000000]
     marker = base.rindex(struct.pack("<I", 0x434F4F34))
