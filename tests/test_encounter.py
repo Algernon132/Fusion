@@ -97,3 +97,25 @@ class EncounterTests(unittest.TestCase):
             self.h.poll(True, True)
             step(self.h)
             self.assertEqual(self.h.get16(HP), 150)
+
+
+class ReturnTripTests(unittest.TestCase):
+    def test_v14_rejects_practice_only_version(self):
+        link = Cable(runtime(14))
+        link.guest = Endpoint(1, V13)
+        for _ in range(40):
+            link.tick()
+        self.assertEqual((link.host.session_state, link.guest.session_state), (5, 5))
+
+    def test_upper_exit_requires_new_briefing(self):
+        link = Cable(runtime(14))
+        for peer in (link.host, link.guest):
+            peer.set16(ROOM, 18 << 8)
+        for _ in range(40):
+            link.tick()
+        host = link.host
+        host.set16(INPUT, 68)
+        for event in (1, 2, 3):
+            host.set16(0x03000B86, event << 8)
+            step(host)
+            self.assertEqual(host.get32(DEST), 11 if event == 3 else 0)

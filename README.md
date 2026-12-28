@@ -2,7 +2,7 @@
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
-**v13 is the development baseline.** Play from the ship to Quarantine Bay. Arachnus is a separate practice encounter. See the [route and controls](#release-history) below.
+**v14 is the current playtest.** The route continues from Quarantine Bay through the return briefing to the Habitation Deck lift. v13 remains the regression baseline. Arachnus is a separate practice encounter. See the [route and controls](#release-history) below.
 
 ## Co-op development roadmap
 
@@ -19,12 +19,15 @@ python build.py "/path/to/your/clean.gba"
 
 The builder checks the input is exactly 8 MiB and has SHA-1 `ca33f4348c2c05dd330d37b97e2c5a69531dfe87` (US game code AMTE). Other ROM revisions and already-patched ROMs are not supported.
 
-The default build now writes `dist/Fusion-Overdrive-v13.gba` and `dist/Fusion-Overdrive-v13.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 13` to pin this release. Scripts expecting the previous default must specify `--version 4`. Versions 1 through 13 remain available. Use `--out` to change the output directory.
+The default build now writes `dist/Fusion-Overdrive-v14.gba` and `dist/Fusion-Overdrive-v14.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 14` to pin this release or `--version 13` for the previous default. Versions 1 through 14 remain available. Use `--out` to change the output directory.
+
+Run `sh tests/run_linked_v6.sh 14` for one controller-driven round trip on two linked mGBA cores. The harness uses the same dependencies listed below.
 
 ## Verify the baseline
 
 ```sh
 python -m unittest discover -s tests
+python build.py "/path/to/your/clean.gba" --version 13
 sh tests/run_linked_v6.sh 13
 sh tests/run_linked_v6.sh 13 stress
 ```
@@ -39,6 +42,18 @@ f6bd5abc873891030e51477589109fc994870191b6ecdaa235edef1fbe35ae2c  Fusion-Overdri
 ```
 
 ## Release history
+
+### v14 – Return briefing and Habitation Deck lift
+
+Use v14 on both systems. From EXIT press Right to select LINK MODE. Start + Select ends the session.
+
+1. Lead left from the ship. At the first shaft use Select + Up. Continue left and advance Navigation with A on both systems.
+2. Go left, use Select + Up in the west shaft, then Select + Down to reach Quarantine Bay. Jump the crates and defeat the Hornoad. Wait for the X to appear.
+3. Go right. Use Select + Up in the access room, then Select + Down in the west shaft. Read the second briefing on both screens with A. Let both players finish.
+4. Exit right to the central shaft. Take its upper left door or press Select + Up. The same shortcut takes the team up the lift. Release between rooms to stop at the lower landing.
+5. Walk right into the side room and left to return. Select + Down on the upper landing returns both players to the lower landing. Head right to rejoin the central shaft.
+
+The lift uses a coordinated room change and places both players on a ledge. Missile acquisition and the full campaign route to Arachnus are still pending. The separate v13 practice shortcut remains available. Avoid mixing releases. v14 uses handshake words 0x5f41–0x5f43 and reserves room indices 11–13 for this branch.
 
 ### v13 – Quarantine Bay and optional Arachnus practice
 

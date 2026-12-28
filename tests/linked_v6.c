@@ -1,3 +1,6 @@
+#ifdef COOP_V14
+#define COOP_V13
+#endif
 #ifdef COOP_V13
 #define COOP_V12
 #endif
@@ -7,7 +10,7 @@
 #ifdef COOP_V11
 #define COOP_V10
 #endif
-// Run with tests/run_linked_v6.sh and a private v6 through v13 build.
+// Run with tests/run_linked_v6.sh and a private v6 through v14 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
@@ -461,7 +464,9 @@ int main(int argc, char **argv) {
 #endif
     fprintf(stderr, "PASS v7 projectiles and shared target\n");
 #endif
-#ifdef COOP_V13
+#ifdef COOP_V14
+    fprintf(stderr, "PASS mGBA %s offset %d late %d: second briefing, lift round trip, saves\n", projectVersion, offset, late);
+#elif defined(COOP_V13)
     fprintf(stderr, "PASS mGBA %s offset %d late %d: bay, boss practice, saves\n", projectVersion, offset, late);
 #elif defined(COOP_V10)
     fprintf(stderr, "PASS mGBA %s offset %d late %d: cursor, ship round trip, saves\n",
