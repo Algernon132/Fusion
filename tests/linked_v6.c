@@ -1,10 +1,13 @@
+#ifdef COOP_V13
+#define COOP_V12
+#endif
 #ifdef COOP_V12
 #define COOP_V11
 #endif
 #ifdef COOP_V11
 #define COOP_V10
 #endif
-// Run with tests/run_linked_v6.sh and a private v6 through v12 build.
+// Run with tests/run_linked_v6.sh and a private v6 through v13 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
@@ -83,7 +86,11 @@ static int late = -1;
 #endif
 
 #ifdef COOP_V10
+#ifdef COOP_V13
+#include "linked_encounter.h"
+#else
 #include "linked_route.h"
+#endif
 #endif
 
 static int timeline(void) {
@@ -422,7 +429,9 @@ int main(int argc, char **argv) {
 #endif
     fprintf(stderr, "PASS v7 projectiles and shared target\n");
 #endif
-#ifdef COOP_V10
+#ifdef COOP_V13
+    fprintf(stderr, "PASS mGBA %s offset %d late %d: bay, boss practice, saves\n", projectVersion, offset, late);
+#elif defined(COOP_V10)
     fprintf(stderr, "PASS mGBA %s offset %d late %d: cursor, ship round trip, saves\n",
             projectVersion, offset, late);
 #else

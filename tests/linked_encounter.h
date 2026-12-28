@@ -1,0 +1,49 @@
+// Controller inputs only, including the two optional shaft shortcuts.
+enum { ROUTE_START = 380, ROUTE_END = 4410 };
+
+static unsigned routeKeys(int i) {
+    if (frame < 490) return 0;
+    if (frame < 1010) return i ? 0 : KEY(LEFT);
+    if (frame < 1190) return i ? 0 : KEY(UP) | KEY(SELECT);
+    if (frame < 1830) return i ? 0 : KEY(LEFT);
+    if (frame < 2500) return frame % 12 < 4 ? KEY(A) : 0;
+    if (frame < 2770) return i ? 0 : KEY(LEFT);
+    if (frame < 2900) return i ? 0 : KEY(UP) | KEY(SELECT);
+    if (frame < 3050) return i ? 0 : KEY(SELECT) | KEY(DOWN);
+    if (frame < 3140) return 0;
+    if (frame < 3261) return KEY(LEFT) | ((frame >= 3166 && frame < 3216) ? KEY(A) : 0);
+    if (frame < 3296) return KEY(LEFT) | KEY(A);
+    if (frame < 3306) return KEY(LEFT);
+    if (frame < 3710) {
+        if (!i) return 0;
+        unsigned move = frame < 3403 ? KEY(LEFT) : frame < 3418 ? KEY(RIGHT) : KEY(DOWN);
+        return move | (frame % 12 < 4 ? KEY(B) : 0);
+    }
+    if (frame < 3780) return i ? 0 : KEY(L) | KEY(UP) | KEY(SELECT);
+    if (frame >= 3900 && frame < 3940) return i ? KEY(LEFT) : KEY(RIGHT);
+    if (frame >= 4180)
+        return (i ? KEY(RIGHT) : KEY(LEFT)) | KEY(R) | (frame % 16 < 4 ? KEY(B) : 0);
+    return 0;
+}
+
+static void checkRoute(void) {
+    for (int i = 0; i < 2; ++i) {
+        if (frame == 2440)
+            CHECK(R(i, 0x2d) == 16 && R(i, 0x60e4) == 2);
+        if (frame == 3120) {
+            CHECK(R(i, 0x2d) == 71 && R(i, 0x60d0));
+            CHECK(R(i, 0x1cd) == 118 && H(i, 0x1c4) == 4);
+            CHECK(!H(i, 0x131a) && H(i, 0x1310) == 99);
+        }
+        if (frame == 3705) {
+            CHECK(R(i, 0xb87) == 2);
+            CHECK(H(i, 0x6688) == (i ? 4 : 0) && H(i, 0x668c) == (i ? 0 : 4));
+        }
+        if (frame == 4380) {
+            CHECK(R(i, 0x2d) == 38 && R(i, 0x60d0) && R(i, 0x1cd) == 58);
+            CHECK(R(i, 0x131b) & 1);
+            CHECK(H(i, 0x1c4) > 0 && H(i, 0x1c4) < 150);
+            CHECK(H(i, 0x1c4) == H(!i, 0x1c4));
+        }
+    }
+}

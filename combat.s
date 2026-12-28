@@ -119,7 +119,11 @@ combat_pack:
     cmp r2,#0
     beq combat_remove
     ldrh r0,[r8]
+.if V13
+    mov r0,r0,lsr #4
+.else
     mov r0,r0,lsr #3
+.endif
 .if V11
     ; Four-room route fits in eight X bits. Bit 8 carries running speed.
     ; Keep 511 reserved for removal even at the far edge.
@@ -178,7 +182,11 @@ combat_receive:
     mov r0,r8,lsr #12
 .if V8
     cmp r0,#4
+.if V13
+    beq enemy_receive
+.else
     beq sentinel_receive
+.endif
 .endif
     cmp r0,#7
 .if V10
@@ -215,8 +223,13 @@ combat_second:
 .if V11
     and r0,r0,#255
 .endif
+.if V13
+    mov r0,r0,lsl #4
+    cmp r0,#4096
+.else
     mov r0,r0,lsl #3
     cmp r0,#0xc40
+.endif
     bhs combat_return
     and r1,r8,#127
 .if V10
@@ -499,7 +512,11 @@ combat_live:
     ldrh r9,[r5,#10]
     ldrh r10,[r5,#8]
 .if V11
+.if V13
+    cmp r9,#4096
+.else
     cmp r9,#2048
+.endif
 .else
     cmp r9,#0xc40
 .endif

@@ -15,9 +15,15 @@
 .if V10
 .if V11
 .if V12
+.if V13
+.equ HELLO,0x5f31
+.equ READY,0x5f32
+.equ WELCOME,0x5f33
+.else
 .equ HELLO,0x5f21
 .equ READY,0x5f22
 .equ WELCOME,0x5f23
+.endif
 .else
 .equ HELLO,0x5f11
 .equ READY,0x5f12
@@ -531,7 +537,11 @@ v5_receive_new:
     mov r2,r0,lsl #23
     mov r2,r2,lsr #23
     mov r2,r2,lsl #3
+.if V13
+    cmp r2,#4096
+.else
     cmp r2,#0xc40
+.endif
     bhs v5_receive_bad
     and r3,r8,#0xff
     mov r3,r3,lsl #3
