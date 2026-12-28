@@ -1,8 +1,9 @@
 ; v16 Link Mode only. Reserve 030066a0..030066df. BIOS saves r0-r3,ip,lr.
 ; +0 previous vector, +4 outbound, +8 received, +c ready, +10 phase,
 ; +14 main completions, +18 telemetry completions, +1c errors,
-; +20 peer room, +24 peer energy, +28 peer door ack, +2c saved IE bits.
-; +30 guest exit echo. Tag 51 starts the burst, 52 and 53 follow,
+; +20 peer room, +24 staged visit, +28 peer door token, +2c saved IE bits.
+; +30 local token, +34 remaining ticks, +38 IRQ transmit snapshot, +3c native reset seen.
+; Door token = visit << 6 | loaded << 5 | route. Tag 51 starts the burst, 52 and 53 follow,
 ; and the gameplay word is last so it stays latched across a long IRQ.
 burst_init:
     ldr r0,=0x03007ffc
@@ -76,8 +77,15 @@ burst_send:
     ldrh r0,[r5,#8]
     and r0,r0,#0x8c
     cmp r0,#8
-    ldreq r0,=0x6083
-    strheq r0,[r5,#8]
+    ; Allow the guest to finish its early-frame critical section.
+    bne burst_unlock
+    ldrh r0,[r5,#0xe0]
+    orr r0,r0,#64
+    strh r0,[r5,#0xe0]
+    mov r0,#1
+    str r0,[r4,#0x6b0]
+    ldr r0,=0x00c0c000
+    str r0,[r5,#-20]
 burst_unlock:
     strh r1,[r5,#0xe8]
     bx lr
@@ -135,14 +143,31 @@ burst_valid:
     movne r1,r0
     sub r0,r3,#0x50
     and r1,r1,#255
-    add r3,ip,#28
-    str r1,[r3,r0,lsl #2]
+    ; A matched 52 starts a pair. Publish only once, on a matched 53.
+    cmp r0,#1
+    streq r1,[ip,#32]
+    beq burst_invalidate
+    cmp r0,#2
+    orreq r1,r1,#256
+    streq r1,[ip,#36]
+    beq burst_count
+    ldr r3,[ip,#36]
+    tst r3,#256
+    andne r3,r3,#255
+    orrne r1,r1,r3,lsl #8
+    strne r1,[ip,#40]
+burst_invalidate:
+    mov r3,#0
+    str r3,[ip,#36]
+burst_count:
     ldr r1,[ip,#24]
     add r1,r1,#1
     str r1,[ip,#24]
     ldr r2,=0x04000120
     b burst_next
 burst_skip:
+    mov r1,#0
+    str r1,[ip,#36]
     sub r0,r3,#0x50
     ldr r1,[ip,#28]
     add r1,r1,#1
@@ -185,11 +210,11 @@ burst_stage:
     cmp r0,#1
     ldrbeq r1,[r3,#0x2d]
     cmp r0,#2
-    ldreq r3,=0x03001310
-    ldrbeq r1,[r3]
+    ldreq r1,[ip,#48]
+    streq r1,[ip,#56]
+    moveq r1,r1,lsr #8
     cmp r0,#3
-    ldreq r3,=0x030066d0
-    ldrbeq r1,[r3]
+    ldrbeq r1,[ip,#56]
     orr r1,r1,#0x5000
     orr r1,r1,r0,lsl #8
 burst_queue:
@@ -213,6 +238,7 @@ burst_bad:
     str r1,[ip,#28]
 burst_idle:
     mov r0,#0
+    str r0,[ip,#36]
     str r0,[ip,#16]
     ldr r2,=0x0400012a
     ldr r1,=0x0300002d

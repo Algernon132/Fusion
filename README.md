@@ -4,7 +4,7 @@ An experimental Metroid Fusion ROM hack for the US release. This repository cont
 
 **v15 is the current playtest.** It reads native Main Deck connections from your clean ROM. Campaign progression beyond the second briefing is experimental. v14 remains the reproducible fallback. Arachnus practice is still separate. See the [route and controls](#release-history) below.
 
-**Experimental v16** adds timer-paced link transfers and a guest door echo. Use `python build.py clean.gba --version 16` on a clean input. See [measurements and limitations](docs/link-bursts.md). Both players need the same version.
+**Experimental v16** adds timer-paced transfers and a matching arrival check for each door visit. Rebuild both sides together. Earlier v16 images use an incompatible handshake. Use `python build.py clean.gba --version 16` on a clean input. See [measurements and limitations](docs/link-bursts.md). Both players need the same version.
 
 ## Co-op development roadmap
 

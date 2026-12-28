@@ -207,10 +207,25 @@ The preceding audit describes v4. These additional live ranges are relative to 0
 | 0580–0680 | combat.s | Received projectile records |
 | 0680–0694 | encounter.s and campaign.s | Five words for actor, previous HP, local damage, peer damage and transmit turn. Survive serial timeout and clear on room transfer. |
 
-For v16, document field width, writer, reset conditions and lifetime before assigning new storage. Check overlaps against the historical render backups and session clears. The proposed session generation, epoch and transaction fields have no assigned address yet. See [co-op architecture](coop-architecture.md).
+For v16, document field width, writer, reset conditions and lifetime before assigning new storage. Check overlaps against the historical render backups and session clears. Session generation and a durable campaign revision are still unassigned. See [co-op architecture](coop-architecture.md).
 
 ## v16 experimental interrupt ownership
 
-Only the explicit v16 build links [burst.s](../burst.s). Reserve offsets 06A0–06E0 in the existing Link Mode scratch window. The routine header lists fields. Mainline publishes the gameplay word, consumes a one-entry mailbox with IME masked, and sets the guest exit echo. Interrupts own phase, received samples and counters. The menu clear resets the reservation.
+Only the explicit v16 build links [burst.s](../burst.s). Reserve offsets 06A0–06E0 in the existing Link Mode scratch window. The routine header lists fields. Mainline publishes the gameplay word, consumes a one-entry mailbox with IME masked, and publishes its local visit token. Interrupts own phase, received samples and counters. The menu clear resets the reservation.
 
 Link initialization checks that Timer 3 is stopped and the Timer 3 and serial IE bits are clear before installing a wrapper at 03007FFC. A conflict prevents installation. The wrapper uses BIOS-saved registers, chains unrelated interrupts to the saved vector and leaves downstream game logic to the existing hooks. The normal Link Mode exit masks interrupts, stops Timer 3, clears its and serial pending flags, restores IE ownership and the previous vector, then reboots. This is a runtime check at acquisition. It cannot detect a later native timer user. Audit further before enabling by default.
+
+### v16 visit fields
+
+All offsets below are 32-bit slots relative to 03006000, cleared on menu initialization. The low 16 bits carry the token. See [wire layout](link-bursts.md).
+
+| Offset | Writer and lifetime |
+|---|---|
+| 06C4 | Serial IRQ stages the high byte with valid bit 8. Discard on mismatch, new room sample, consumption or burst end. |
+| 06C8 | IRQ publishes paired peer token. Session reset invalidates it. |
+| 06D0 | Campaign writes visit, target and arrival. Hold until next departure, including through transient link resets. |
+| 06D4 | Campaign starts 360 gameplay ticks on selection and clears on agreement. Expiry returns 1 from route_tick to early_tick for normal Link Mode teardown. |
+| 06D8 | IRQ snapshots local token before staging tag 52 and reuses it at tag 53. |
+| 06DC | Campaign clears before native dispatch. Active room_reset sets after the native call returns. |
+
+After checking Start + Select, the waiting gameplay hook zeros held and newly pressed halfwords at 030011E8 and 030011EC. This masks input, not physics or the native fade. The watchdog advances only when the gameplay hook runs.
