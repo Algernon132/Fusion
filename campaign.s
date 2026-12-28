@@ -1,0 +1,424 @@
+; v15 campaign dispatcher. Room and native door metadata are generated from
+; campaign_route.py; this file only implements table traversal and protocol.
+.equ ROUTE_EDGE_SIZE,12
+
+route_room:
+    ldr r1,=0x0300002d
+    ldrb r1,[r1]
+    mov r0,#0
+    cmp r1,#38
+    bne route_room_lookup
+    ldr r2,=0x030060e8
+    ldr r2,[r2]
+    cmp r2,#1
+    moveq r0,#24
+    movne r0,#10
+    bx lr
+route_room_lookup:
+    ldr r2,=v15_room_table
+    add r2,r2,#86
+    ldr r3,=v15_room_table
+    add r3,r3,r1
+    cmp r3,r2
+    movhi r0,#0
+    bxhi lr
+    ldrb r0,[r3]
+    bx lr
+
+route_schedule:
+    ldr r0,[r4,#0xcc]
+    cmp r0,#0
+    subne r0,r0,#1
+    strne r0,[r4,#0xcc]
+    bne enemy_send
+    mov r0,#3
+    str r0,[r4,#0xcc]
+    bl route_room
+    ldr r1,[r4,#0xd4]
+    cmp r1,#0
+    bne route_schedule_pack
+    cmp r0,#29
+    bne route_schedule_station
+    ldr r2,=0x03000b87
+    ldrb r2,[r2]
+    cmp r2,#7
+    movhs r1,r0
+    b route_schedule_pack
+route_schedule_station:
+    ldr r2,[r4,#0xe4]
+    mov r3,r2,lsr #8
+    and r2,r2,#255
+    cmp r2,r0
+    bne route_schedule_pack
+    cmp r3,#2
+    moveq r1,r0
+route_schedule_pack:
+    bl route_pack
+    b combat_scheduled
+
+route_receive:
+    mov r0,r8,lsl #20
+    mov r0,r0,lsr #20
+    mov r0,r0,lsl #22
+    mov r0,r0,lsr #22
+    mov r1,r8,lsr #10
+    and r1,r1,#3
+    mov r2,r0
+    eor r2,r2,r0,lsr #2
+    eor r2,r2,r0,lsr #4
+    eor r2,r2,r0,lsr #6
+    eor r2,r2,r0,lsr #8
+    and r2,r2,#3
+    cmp r1,r2
+    bne combat_return
+    and r1,r0,#31
+    mov r2,r0,lsr #5
+    and r2,r2,#31
+    cmp r1,#1
+    blo combat_return
+    cmp r1,#31
+    bhi combat_return
+    cmp r2,#31
+    bhi combat_return
+    cmp r2,#0
+    beq route_accept
+    cmp r2,r1
+    beq route_accept
+    stmfd sp!,{r0-r3}
+    bl route_room
+    mov r7,r0
+    ldmfd sp!,{r0-r3}
+    cmp r1,r7
+    bne combat_return
+    stmfd sp!,{r0-r3}
+    mov r0,r7
+    mov r1,r2
+    bl route_find_destination
+    cmp r2,#0
+    ldmfd sp!,{r0-r3}
+    beq combat_return
+    ldr r3,[r4,#8]
+    cmp r3,#17
+    bne combat_return
+route_accept:
+    str r0,[r4,#0xc4]
+    mov r0,#36
+    str r0,[r4,#0xc8]
+    b combat_return
+
+route_pack:
+    orr r0,r0,r1,lsl #5
+    mov r2,r0
+    eor r2,r2,r0,lsr #2
+    eor r2,r2,r0,lsr #4
+    eor r2,r2,r0,lsr #6
+    eor r2,r2,r0,lsr #8
+    and r2,r2,#3
+    orr r0,r0,r2,lsl #10
+    orr r0,r0,#0x7000
+    strh r0,[r4,#28]
+    mov r0,#4
+    bx lr
+
+route_tick:
+    stmfd sp!,{r4-r11,lr}
+    ldr r4,=0x03006000
+    ldr r5,=0x03001244
+    ldr r6,=0x03000000
+    mov r0,#1
+    strb r0,[r6,#0x2a]
+    strb r0,[r6,#0x2b]
+    bl route_room
+    mov r7,r0
+    cmp r7,#0
+    beq route_wait
+
+    ldr r0,[r4,#0xdc]
+    cmp r0,#24
+    ldreq r1,[r4,#0xe0]
+    cmpeq r1,#17
+    bne route_navigation
+    ldrh r1,[r5,#0x16]
+    cmp r1,#512
+    addlo r1,r1,#112
+    subhs r1,r1,#112
+    strh r1,[r5,#0x16]
+
+route_navigation:
+    cmp r7,#6
+    beq route_station
+    cmp r7,#17
+    beq route_station
+    cmp r7,#31
+    bne route_campaign_mark
+route_station:
+    ldr r0,[r4,#0xe4]
+    and r1,r0,#255
+    cmp r1,r7
+    beq route_station_stage
+    mov r0,r7
+    str r0,[r4,#0xe4]
+    mov r1,#608
+    strh r1,[r5,#0x16]
+    ldr r1,=639
+    strh r1,[r5,#0x18]
+route_station_stage:
+    ldrb r0,[r5,#1]
+    cmp r0,#54
+    beq route_station_enter
+    cmp r0,#58
+    bne route_campaign_mark
+    mov r1,r7
+    orr r0,r1,#0x200
+    b route_station_store
+route_station_enter:
+    mov r0,r7
+    orr r0,r0,#0x100
+route_station_store:
+    str r0,[r4,#0xe4]
+
+route_campaign_mark:
+    cmp r7,#29
+    bne route_encounter
+    ldr r0,=0x03000b87
+    ldrb r0,[r0]
+    cmp r0,#7
+    movhs r0,#1
+    strhs r0,[r4,#0xe8]
+
+route_encounter:
+    cmp r7,#9
+    beq route_enemy
+    cmp r7,#10
+    beq route_enemy
+    cmp r7,#24
+    bne route_freshness
+route_enemy:
+    bl encounter_tick
+
+route_freshness:
+    ldr r0,[r4,#0xdc]
+    cmp r0,#0
+    subne r0,r0,#1
+    strne r0,[r4,#0xdc]
+    bne route_wait
+    ldr r0,[r4,#0xc8]
+    cmp r0,#0
+    beq route_wait
+    sub r0,r0,#1
+    str r0,[r4,#0xc8]
+    ldr r0,[r4,#0x40]
+    cmp r0,#0
+    beq route_wait
+    ldr r0,[r4,#12]
+    cmp r0,#40
+    blo route_wait
+    ldr r0,[r4,#0xc4]
+    and r1,r0,#31
+    cmp r7,r1
+    bne route_wait
+    mov r11,r0
+    ldr r2,[r4,#8]
+    cmp r2,#17
+    beq route_guest
+    cmp r2,#1
+    bne route_wait
+    mov r0,#1
+    str r0,[r4,#0xd0]
+
+    cmp r7,#6
+    beq route_host_readiness
+    cmp r7,#17
+    beq route_host_readiness
+    cmp r7,#31
+    beq route_host_readiness
+    cmp r7,#29
+    bne route_host_pending
+    ldr r2,=0x03000b87
+    ldrb r2,[r2]
+    cmp r2,#7
+    blo route_wait
+    mov r0,r11,lsr #5
+    and r0,r0,#31
+    cmp r0,r7
+    bne route_wait
+    b route_host_pending
+route_host_readiness:
+    ldr r2,[r4,#0xe4]
+    mov r3,r2,lsr #8
+    cmp r3,#2
+    blo route_wait
+    mov r0,r11,lsr #5
+    and r0,r0,#31
+    cmp r0,r7
+    bne route_wait
+
+route_host_pending:
+    ldr r2,[r4,#0xd4]
+    cmp r2,#0
+    bne route_departure_pending
+    bl route_target
+    cmp r2,#0
+    beq route_done
+    str r2,[r4,#0xd4]
+    mov r0,#0
+    str r0,[r4,#0xcc]
+    mov r0,#12
+    str r0,[r4,#0xd8]
+    b route_done
+route_departure_pending:
+    ldr r0,[r4,#0xd8]
+    subs r0,r0,#1
+    str r0,[r4,#0xd8]
+    bne route_done
+    b route_go
+
+route_guest:
+    mov r2,r11,lsr #5
+    and r2,r2,#31
+    cmp r2,#0
+    moveq r2,r1
+    cmp r2,r1
+    bne route_go
+    mov r0,#1
+    str r0,[r4,#0xd0]
+    b route_done
+
+route_wait:
+    mov r0,#0
+    str r0,[r4,#0xd0]
+route_done:
+    ldmfd sp!,{r4-r11,lr}
+    bx lr
+
+route_target:
+    mov r2,#0
+    ldr r3,=v15_edge_table
+    ldr r8,=0x030011e8
+    ldrh r8,[r8]
+    ldrh r9,[r5,#0x16]
+    mov r9,r9,lsr #6
+    ldrh r10,[r5,#0x18]
+    mov r10,r10,lsr #6
+    ldr r11,=0x03000b87
+    ldrb r11,[r11]
+route_target_loop:
+    ldrb r0,[r3]
+    cmp r0,#255
+    bxeq lr
+    cmp r0,r7
+    blo route_target_next
+    bhi route_target_stop
+    ldrb r0,[r3,#3]
+    tst r0,#1
+    beq route_target_normal
+    tst r8,#4
+    beq route_target_next
+route_target_key:
+    ldrb r0,[r3,#2]
+    tst r8,r0
+    beq route_target_next
+    ldrb r0,[r3,#10]
+    cmp r11,r0
+    blo route_target_next
+    ldrb r0,[r3,#11]
+    cmp r11,r0
+    bhi route_target_next
+    ldrb r0,[r3,#3]
+    tst r0,#1
+    bne route_target_found
+    ldrb r0,[r3,#4]
+    cmp r9,r0
+    blo route_target_next
+    ldrb r0,[r3,#5]
+    cmp r9,r0
+    bhi route_target_next
+    ldrb r0,[r3,#6]
+    cmp r10,r0
+    blo route_target_next
+    ldrb r0,[r3,#7]
+    cmp r10,r0
+    bhi route_target_next
+route_target_found:
+    ldrb r2,[r3,#1]
+    bx lr
+route_target_normal:
+    b route_target_key
+route_target_next:
+    add r3,r3,#ROUTE_EDGE_SIZE
+    b route_target_loop
+route_target_stop:
+    bx lr
+
+route_find_destination:
+    stmfd sp!,{r4,r5,lr}
+    ldr r3,=v15_edge_table
+    mov r2,#0
+route_find_loop:
+    ldrb r4,[r3]
+    cmp r4,#255
+    beq route_find_done
+    cmp r4,r0
+    blo route_find_next
+    bhi route_find_done
+    ldrb r4,[r3,#1]
+    cmp r4,r1
+    bne route_find_next
+    mov r2,r3
+    b route_find_done
+route_find_next:
+    add r3,r3,#ROUTE_EDGE_SIZE
+    b route_find_loop
+route_find_done:
+    ldmfd sp!,{r4,r5,lr}
+    bx lr
+
+route_go:
+    mov r0,r7
+    mov r1,r2
+    bl route_find_destination
+    cmp r2,#0
+    beq route_done
+    mov r11,r2
+    ldrb r0,[r11,#9]
+    ldrb r1,[r11,#8]
+    ldr r3,[r4,#8]
+    str r3,[r4,#0xe0]
+    ldr r3,=0x0300122a
+    mov ip,#128
+    strh ip,[r3]
+    add r3,r0,#1
+    mov r3,r3,lsl #6
+    sub r3,r3,#1
+    strh r3,[r5,#0x18]
+    cmp r1,#2
+    moveq r3,#200
+    movne r3,r1,lsl #6
+    subne r3,r3,#8
+    strh r3,[r5,#0x16]
+    mov r3,#16
+    strh r3,[r5,#0x12]
+    ldrb r3,[r5,#1]
+    cmp r3,#58
+    moveq r3,#0
+    strbeq r3,[r5,#1]
+    ldr ip,=0x08069185
+    mov lr,pc
+    bx ip
+    mov r0,#0
+    add r1,r4,#0x680
+    str r0,[r1]
+    str r0,[r1,#4]
+    str r0,[r1,#8]
+    str r0,[r1,#12]
+    str r0,[r1,#16]
+    str r0,[r4,#0xd4]
+    str r0,[r4,#0x84]
+    str r0,[r4,#0x58]
+    str r0,[r4,#0x40]
+    str r0,[r4,#48]
+    mov r0,#24
+    str r0,[r4,#0xdc]
+    bl combat_clear
+    b route_done
+.ltorg

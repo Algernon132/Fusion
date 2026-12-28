@@ -1,11 +1,11 @@
 #!/bin/sh
 # From the checkout root. Only public mGBA source is downloaded.
 set -eu
-version=${1:-14}
+version=${1:-15}
 case "$version" in
     6) mode=-UCOOP_V7 ;;
-    7|8|9|10|11|12|13|14) mode=-DCOOP_V$version ;;
-    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14]' >&2; exit 2 ;;
+    7|8|9|10|11|12|13|14|15) mode=-DCOOP_V$version ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14|15]' >&2; exit 2 ;;
 esac
 rom=dist/Fusion-Overdrive-v$version.gba
 stress=
@@ -46,8 +46,8 @@ if [ -n "$stress" ]; then
     python "$monitor" "$work/linked" "$rom" "$@"
     exit 0
 fi
-# v14 exercises the complete return trip in a single linked run.
-if [ "$version" = 14 ]; then
+# v14+ exercise the established return-route baseline in one linked run.
+if [ "$version" -ge 14 ]; then
     timeout 240 "$work/linked" "$rom" 42 -1 >/dev/null
     exit 0
 fi

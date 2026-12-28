@@ -1,6 +1,6 @@
 # Fusion Overdrive — Full co-op roadmap
 
-**Development baseline — v13** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
+**Current playtest — v15; fallback — v14** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
 
 ## Goal and baseline
 
@@ -13,7 +13,7 @@ Both consoles start at the ship with normal equipment. The playable route reache
 ## Next milestones
 
 1. **Transition reliability** — Exercise repeated doors in both directions, including a dropped transfer and a partner far from the door. Compare the current 12-tick announcement with explicit peer acknowledgment. Require a bounded recovery path before changing gameplay.
-2. **Campaign progression** — Extend the return route to the Data Room and synchronize the one-time missile unlock. Confirm both players can reach Arachnus without practice inputs.
+2. **Campaign progression** — Verify the v15 Data Room route, two-console missile completion and legitimate Arachnus traversal in linked mGBA, then add boss reward and Morph Ball completion.
 3. **Boss completion** — Prove that reconnects preserve damage across phases and that both consoles agree on defeat, reward and exit. Follow with checkpoint recovery and longer campaign runs.
 
 Keep v13 reproducible with `--version 13` and run the [baseline checks](README.md#verify-the-baseline). Preserve historical versions including v4. Emulator results do not establish hardware compatibility.

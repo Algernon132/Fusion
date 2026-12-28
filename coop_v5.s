@@ -16,10 +16,16 @@
 .if V11
 .if V12
 .if V13
-.if V14
+.if V14_BASE
+.if V15
+.equ HELLO,0x5f51
+.equ READY,0x5f52
+.equ WELCOME,0x5f53
+.else
 .equ HELLO,0x5f41
 .equ READY,0x5f42
 .equ WELCOME,0x5f43
+.endif
 .else
 .equ HELLO,0x5f31
 .equ READY,0x5f32

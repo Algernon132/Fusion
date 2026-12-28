@@ -1,3 +1,6 @@
+#ifdef COOP_V15
+#define COOP_V14
+#endif
 #ifdef COOP_V14
 #define COOP_V13
 #endif

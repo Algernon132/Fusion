@@ -2,7 +2,7 @@
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
-**v14 is the current playtest.** The route continues from Quarantine Bay through the return briefing to the Habitation Deck lift. v13 remains the regression baseline. Arachnus is a separate practice encounter. See the [route and controls](#release-history) below.
+**v15 is the current playtest.** It continues the native campaign from the second briefing through the Missile Data Room and the legitimate route to Arachnus. v14 remains the reproducible fallback. Arachnus practice is still separate. See the [route and controls](#release-history) below.
 
 ## Co-op development roadmap
 
@@ -19,9 +19,9 @@ python build.py "/path/to/your/clean.gba"
 
 The builder checks the input is exactly 8 MiB and has SHA-1 `ca33f4348c2c05dd330d37b97e2c5a69531dfe87` (US game code AMTE). Other ROM revisions and already-patched ROMs are not supported.
 
-The default build now writes `dist/Fusion-Overdrive-v14.gba` and `dist/Fusion-Overdrive-v14.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 14` to pin this release or `--version 13` for the previous default. Versions 1 through 14 remain available. Use `--out` to change the output directory.
+The default build now writes `dist/Fusion-Overdrive-v15.gba` and `dist/Fusion-Overdrive-v15.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 14` for the previous playtest. Versions 1 through 15 remain available. Use `--out` to change the output directory.
 
-Run `sh tests/run_linked_v6.sh 14` for one controller-driven round trip on two linked mGBA cores. The harness uses the same dependencies listed below.
+Run `sh tests/run_linked_v6.sh 15` for the established v14 return-route smoke coverage on two linked mGBA cores. The additional v15 route is covered by focused modeled tests; a complete linked controller run through Data Room and Arachnus has not yet been verified.
 
 ## Verify the baseline
 
@@ -42,6 +42,18 @@ f6bd5abc873891030e51477589109fc994870191b6ecdaa235edef1fbe35ae2c  Fusion-Overdri
 ```
 
 ## Release history
+
+### v15 – Missile Data and the legitimate Arachnus route
+
+Use v15 on both systems. Start with the v14 route through Quarantine Bay and finish the second Navigation Room briefing on both screens.
+
+1. Exit Navigation to the central shaft. Use the middle-left native door toward the Operations Deck route. Select + Down crosses the next access room; Select + Left enters the short Data approach. Continue down with Select + Down, then Select + Up to enter the Missile Data Room.
+2. Complete the native Data Room sequence on **each** console. A player cannot leave while the other player still lacks the missile event. Both consoles receive and retain their native missile upgrade.
+3. Backtrack through the same rooms to the central shaft. Select + Right follows the new branch through the Operations passage and second Navigation station. Complete that station on both screens.
+4. Continue through the Operations elevators with Select + Up, then Select + Left. Read the outage Navigation briefing on both screens, then return to the lobby.
+5. Select + Right reaches the escape shaft, Select + Down reaches the Arachnus antechamber, and Select + Right enters the native Arachnus room. Arachnus damage is shared. The supported route can be traversed backward through the same rooms.
+
+The room graph and all native door coordinates are defined in `campaign_route.py` and compiled into a compact table for a generic assembly dispatcher. Select shortcuts are temporary co-op controls; ordinary native door travel is also represented. The native Data Room animation/equipment handling, missile-block interactions and other room actors remain engine-local. A full linked emulator traversal, Arachnus defeat/Core-X/Morph Ball reward, and later campaign saving remain unverified. The v14 Habitation lift and Arachnus practice shortcut remain separate.
 
 ### v14 – Return briefing and Habitation Deck lift
 
