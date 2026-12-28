@@ -29,6 +29,10 @@ class EncounterTests(unittest.TestCase):
             step(self.h)
             step(self.g)
 
+    def test_v13_patch_baseline(self):
+        self.assertEqual(hashlib.sha256(make_ips(patch_records(13))).hexdigest(),
+                         "f6bd5abc873891030e51477589109fc994870191b6ecdaa235edef1fbe35ae2c")
+
     def test_v12_frozen_and_incompatible(self):
         self.assertEqual(hashlib.sha256(make_ips(patch_records(12))).hexdigest(),
                          "cfc81b3821266c065047add79986f57098295f9d9960bc3df9bd955c189bb2be")
