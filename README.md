@@ -1,5 +1,7 @@
 # Fusion Overdrive
 
+**Desktop preview** — [Windows local co-op setup and build instructions](desktop/README.md). This experimental branch runs two embedded mGBA cores in one window using v16 Arrival. The standard ROM build below remains available.
+
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
 **v15 is the current playtest.** It reads native Main Deck connections from your clean ROM. Campaign progression beyond the second briefing is experimental. v14 remains the reproducible fallback. Arachnus practice is still separate. See the [route and controls](#release-history) below.

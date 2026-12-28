@@ -18,3 +18,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+
+# Desktop preview local artifacts
+/desktop/patch.h
+/desktop/*.exe

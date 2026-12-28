@@ -1,0 +1,52 @@
+FUSION OVERDRIVE  /  Desktop preview 01
+Windows x64  |  Local two-player  |  v16 Arrival
+
+1. Extract the ZIP. Run Fusion-Overdrive.exe.
+2. Choose your own clean, uncompressed US Metroid Fusion .gba.
+   You can also drop the file onto the EXE in Explorer.
+3. Wait through the automatic menu inputs and landing animation.
+   Player 1 leads on the left. Player 2 is on the right.
+   Both screens show the local player and their tinted partner.
+
+No BIOS or separate emulator installation is required. The app runs two
+private copies in memory. Your original game and existing saves are left
+alone. Progress is temporary. Closing the window ends the session.
+
+CONTROLS
+
+Two XInput controllers use slots 1 and 2. You can mix keyboard and pad.
+With one controller, use it for P1 and the number pad for P2.
+Keyboard P2 needs Num Lock on.
+
+Action              Controller          P1             P2
+Move                D-pad / left stick  WASD           Arrow keys
+Jump / confirm      A                   K              Numpad 2
+Fire / cancel       X or B              J              Numpad 1
+L / R               LB / RB             Q / E          Numpad 4 / 6
+Select / Start      Back / Start        U / I          Numpad 7 / 8
+
+F1 shows controls. P pauses both screens. M mutes host audio.
+Switching away pauses both games. Esc closes the app.
+Avoid Start + Select together. That exits the underlying Link Mode.
+If you reach the title screen again, close and relaunch for a fresh session.
+
+FIRST PLAYTEST
+
+- Move P2 alone at the ship. Check for a moving partner on the left.
+- Lead left with P1. Both players should arrive in the docking corridor.
+- Continue left to the shaft, use Select + Up and head left again.
+  Both players must advance the Navigation briefing with A.
+- The tested route continues to Quarantine Bay and back to Navigation.
+  Full campaign progression and co-op saving are still in development.
+
+This is an unsigned experimental build. The Windows UI, sound and physical
+controllers need playtesting. The underlying game still uses an emulated
+link cable. No online service or network session is required.
+
+CREDITS AND SOURCE
+
+mGBA 0.11.0, Copyright 2013-2026 Jeffrey Pfau, Mozilla Public License 2.0.
+Unmodified emulator source and corresponding build files are available at
+https://github.com/mgba-emu/mgba/tree/0.11.0
+https://github.com/mgba-emu/mgba/archive/refs/tags/0.11.0.tar.gz
+See mGBA-LICENSE.txt and inih-LICENSE.txt in this folder.
