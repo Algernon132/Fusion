@@ -297,12 +297,27 @@ route_host_pending:
     cmp r2,#0
     beq route_done
     str r2,[r4,#0xd4]
+.if V16
+    mov r0,#0
+    str r0,[r4,#0x6c8]
+.endif
     mov r0,#0
     str r0,[r4,#0xcc]
     mov r0,#12
     str r0,[r4,#0xd8]
     b route_done
 route_departure_pending:
+.if V16
+    ; Keep advertising until the guest commits to the selected exit.
+    ldr r0,[r4,#0xd8]
+    cmp r0,#1
+    ldreq r0,[r4,#0x6c8]
+    cmpeq r0,r2
+    beq route_go
+    ldr r0,[r4,#0xd8]
+    cmp r0,#1
+    beq route_done
+.endif
     ldr r0,[r4,#0xd8]
     subs r0,r0,#1
     str r0,[r4,#0xd8]
@@ -316,6 +331,10 @@ route_guest:
     moveq r2,r1
     cmp r2,r1
     bne route_go
+.if V16
+    mov r0,#0
+    str r0,[r4,#0x6d0]
+.endif
     mov r0,#1
     str r0,[r4,#0xd0]
     b route_done
@@ -433,6 +452,12 @@ route_go:
     cmp r2,#0
     beq route_done
     mov r11,r2
+.if V16
+    ldr r0,[r4,#8]
+    cmp r0,#17
+    ldrbeq r0,[r11,#1]
+    streq r0,[r4,#0x6d0]
+.endif
     cmp r7,#9
     bne route_load
     ldrb r0,[r11,#1]

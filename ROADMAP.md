@@ -14,6 +14,8 @@ Both consoles start at the ship with normal equipment. The playable route reache
 
 ## Proposed release sequence
 
+The [opt-in v16 burst experiment](docs/link-bursts.md) adds a guest exit echo. Full arrival confirmation and native area identities are still pending.
+
 See [co-op architecture](docs/coop-architecture.md) for the current implementation, planned interfaces and verification criteria. Release numbers are planning targets. F-numbers below identify workstreams.
 
 | Target | Playable milestone |

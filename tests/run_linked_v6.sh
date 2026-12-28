@@ -4,8 +4,8 @@ set -eu
 version=${1:-15}
 case "$version" in
     6) mode=-UCOOP_V7 ;;
-    7|8|9|10|11|12|13|14|15) mode=-DCOOP_V$version ;;
-    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14|15]' >&2; exit 2 ;;
+    7|8|9|10|11|12|13|14|15|16) mode=-DCOOP_V$version ;;
+    *) echo 'Usage: sh tests/run_linked_v6.sh [6|7|8|9|10|11|12|13|14|15|16]' >&2; exit 2 ;;
 esac
 rom=dist/Fusion-Overdrive-v$version.gba
 stress=

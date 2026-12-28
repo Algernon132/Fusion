@@ -7,7 +7,7 @@ import struct
 BASE_SHA1 = "ca33f4348c2c05dd330d37b97e2c5a69531dfe87"
 BASE_SIZE = 8 * 1024 * 1024
 DEFAULT_VERSION = 15
-VERSIONS = range(1, DEFAULT_VERSION + 1)
+VERSIONS = range(1, 17)
 
 def words(*values):
     return struct.pack("<" + "I" * len(values), *values)
