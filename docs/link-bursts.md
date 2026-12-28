@@ -1,0 +1,32 @@
+# v16 experimental Link Mode transport
+
+Build with `python build.py clean.gba --version 16` and run `sh tests/run_linked_v6.sh 16`. Use matching images. The default remains v15. Start + Select exits the session. This experiment changes communication timing and door coordination. It adds no campaign rooms.
+
+## Why change scheduling?
+
+Inspection of the locally supplied US Mega Man Zero 2 image (A62E) showed multiplayer mode at the same selected baud rate as Fusion Overdrive. A host timer schedules starts, and a serial interrupt handles completion. Its compact data path uses 12 payload bits, two type bits and two check bits. Its timer reload implies about 24 opportunities per display frame, before link and CPU overhead. This is a scheduling estimate. No sustained throughput was measured in that game.
+
+Fusion's US interrupt dispatcher at file offset 0x104 includes Timer 3 but lacks a serial branch in its priority scan. The v15 early hook starts at most one transfer per gameplay frame. Simply enabling serial interrupts would leave completion handling unresolved. The original implementation in `burst.s` uses Fusion's existing gameplay encoding and contains no reference game code or tables.
+
+## One bounded burst
+
+The early gameplay hook starts one exchange. The host arms Timer 3 after each of the first three completions. The first nominal gap is 98,304 CPU cycles and subsequent gaps are 32,768 each, excluding interrupt and transfer time. The timer stops on service. There is no clock loop in a menu or while waiting for gameplay to resume.
+
+| Order | Word | Receiver |
+|---|---|---|
+| 1 | 0x51 and native room byte | Diagnostic only |
+| 2 | 0x52 and low energy byte | Diagnostic only, never write player HP from it |
+| 3 | 0x53 and guest destination echo | Host departure gate |
+| 4 | Session, pose, combat or route word | Single-entry mailbox consumed by gameplay |
+
+Both endpoints follow the latched host tag. A mismatched side channel increments a rejection counter and skips the sample. The gameplay word goes last so a guest delayed by native interrupt masking has longer to consume it. The interrupt routine does no rendering, door loading or combat simulation. Separate handshake tokens identify v16.
+
+An earlier prototype sent gameplay first. At offset 42 one run processed only 343 guest gameplay words in 400 bay frames. Another trial split the players at the lift. The current guest echoes its selected exit when invoking the native door path. The host repeats its request and waits at the end of the existing delay for that echo. This confirms selection only. A complete load acknowledgment, session generation, room epoch and bounded recovery still need implementation. If a transfer stalls, exit both games with Start + Select and restart Link Mode.
+
+## Measurement and limits
+
+At startup offset 42 in linked mGBA 0.11.0, frames 3200–3599 covered guest fire in the bay. The host recorded 400 gameplay words and 1,133 matching extra words. The guest recorded 400 and 1,066. Both recorded 67 rejects. The gameplay path still processes at most one new primary word per burst. Side-channel counts exclude missed interrupts and do not measure unique state changes, frame rate or latency.
+
+The linked run reached the second briefing, upper lift side room and central shaft return, then compared story saves after exit. Treat the timing as experimental. Next check long interrupt masking, lost echoes, mixed versions, disconnects, audio and hardware timing. Keep diagnostic bytes out of authoritative state until sequence and integrity checks exist.
+
+With both cores starting together (offset 0), each recorded 400 gameplay words, 1,200 extra words and zero rejects during the same window. Both completed the route and passed the timer and IE checks on return to the menu. The difference between offsets makes startup phase an important compatibility test.

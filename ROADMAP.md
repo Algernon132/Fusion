@@ -1,6 +1,6 @@
 # Fusion Overdrive — Full co-op roadmap
 
-**Development baseline — v13** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
+**Current playtest — v15; fallback — v14** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
 
 ## Goal and baseline
 
@@ -8,17 +8,28 @@ The goal is a two-player linked co-op modification that can support a continuous
 
 Both consoles start at the ship with normal equipment. The playable route reaches Quarantine Bay via Navigation. Hornoad damage is shared. The optional Arachnus shortcut grants practice missiles and skips intervening progression. See the [playtest instructions](README.md#release-history).
 
+**v15 native connections** — The local build resolves door pairs from the Main Deck table. The room allowlist and co-op policy still determine supported exits. Keep new room pairs traceable to the verified local input. Test actual linked arrival and return before describing a graph path as playable.
+
 **v14 playtest** — The return to Navigation now runs the second briefing after the bay victory. The central shaft connects to both lift landings and the eastern side room. The new branch is optional. See the [controller route](README.md#release-history).
 
-## Next milestones
+## Proposed release sequence
 
-1. **Transition reliability** — Exercise repeated doors in both directions, including a dropped transfer and a partner far from the door. Compare the current 12-tick announcement with explicit peer acknowledgment. Require a bounded recovery path before changing gameplay.
-2. **Campaign progression** — Extend the return route to the Data Room and synchronize the one-time missile unlock. Confirm both players can reach Arachnus without practice inputs.
-3. **Boss completion** — Prove that reconnects preserve damage across phases and that both consoles agree on defeat, reward and exit. Follow with checkpoint recovery and longer campaign runs.
+The [opt-in v16 burst experiment](docs/link-bursts.md) adds a guest exit echo. Full arrival confirmation and native area identities are still pending.
+
+See [co-op architecture](docs/coop-architecture.md) for the current implementation, planned interfaces and verification criteria. Release numbers are planning targets. F-numbers below identify workstreams.
+
+| Target | Playable milestone |
+|---|---|
+| v16 | Replace the five-bit room limit with native identities. Confirm both arrivals before resuming. Document memory ownership and measure link traffic. |
+| v17 | Reach Missile Data through normal progression and retain the shared unlock after backtracking. |
+| v18 | Reuse actor policies across rooms and synchronize required environmental changes. |
+| v19 | Complete Arachnus, Core-X absorption and the Morph Ball reward once for both players. |
+| v20 | Establish separate co-op checkpoints, recovery and Sector 1 entry. |
+| v21 onward | Expand the campaign and tune performance using playtest evidence. |
 
 Keep v13 reproducible with `--version 13` and run the [baseline checks](README.md#verify-the-baseline). Preserve historical versions including v4. Emulator results do not establish hardware compatibility.
 
-## Recommended design (provisional, ratify at F02/F03)
+## Design goals
 
 - **Two linked devices or emulator instances, one player per instance.** Native local mechanics and individual cameras remain responsive. No custom emulator core, split-screen, online matchmaking, four-player support, or split-room exploration is required for the first full co-op release.
 - **Host-authoritative shared world:** host arbitrates shared entities, damage outcomes, rooms, unlocks, events and checkpoint state. Guests send intent and player snapshots; both endpoints render their own player locally. Define how the host validates player-owned inputs and how guest visuals reconcile. Avoid running two independently authoritative enemy AI/RNG simulations.
@@ -70,7 +81,7 @@ Gates are integration milestones, not strict calendar phases. F14 begins immedia
 
 ### Suggested module boundaries
 
-`coop_build.py` selects the assembly for each release. Keep v10–v12 route behavior in `route.s` and v13 travel and damage logic in `journey.s` and `encounter.s`. Coordinate shared changes to `coop_v5.s` with the integration owner and consult the [engine contract](docs/engine-contract.md). Do not introduce a new public hook or write to a shared/native global without documenting ownership, entry/exit state, memory/IRQ safety and vanilla fallback. Avoid parallel edits to `coop.s` until the integration owner has defined nonoverlapping boundaries.
+`coop_build.py` selects the assembly for each release. Keep v10–v12 route behavior in `route.s` and v13–v14 travel in `journey.s`. For v15, `campaign_route.py` reads native connections, `campaign.s` coordinates travel and `encounter.s` handles shared damage. Coordinate shared changes to `coop_v5.s` with the integration owner and consult the [engine contract](docs/engine-contract.md). Do not introduce a new public hook or write to a shared/native global without documenting ownership, entry/exit state, memory/IRQ safety and vanilla fallback. Avoid parallel edits to `coop.s` until the integration owner has defined nonoverlapping boundaries.
 
 ### Contribution workflow
 

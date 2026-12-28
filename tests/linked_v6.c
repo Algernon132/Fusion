@@ -1,3 +1,9 @@
+#ifdef COOP_V16
+#define COOP_V15
+#endif
+#ifdef COOP_V15
+#define COOP_V14
+#endif
 #ifdef COOP_V14
 #define COOP_V13
 #endif
@@ -10,7 +16,7 @@
 #ifdef COOP_V11
 #define COOP_V10
 #endif
-// Run with tests/run_linked_v6.sh and a private v6 through v14 build.
+// Run with tests/run_linked_v6.sh and a private v6 through v16 build.
 #include <mgba-util/vfs.h>
 #include <mgba/core/core.h>
 #include <mgba/core/version.h>
@@ -412,6 +418,12 @@ int main(int argc, char **argv) {
             CHECK(!R(0, 0x6080) && !R(0, 0x6070) && !R(0, 0x658c));
 #endif
         if (tick == 180 || tick == 1290) {
+#ifdef COOP_V16
+            for (int i = 0; i < 2; ++i) {
+                CHECK(!(c[i]->busRead16(c[i], 0x0400010e) & 128));
+                CHECK(!(c[i]->busRead16(c[i], 0x04000200) & 0xc0));
+            }
+#endif
             for (int i = 0; i < 2; ++i) {
                 CHECK(R(i, 0x6004) == 1 && !H(i, 0x6000));
                 void *save = snapshot(c[i]);

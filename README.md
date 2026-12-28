@@ -2,9 +2,13 @@
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
-**v14 is the current playtest.** The route continues from Quarantine Bay through the return briefing to the Habitation Deck lift. v13 remains the regression baseline. Arachnus is a separate practice encounter. See the [route and controls](#release-history) below.
+**v15 is the current playtest.** It reads native Main Deck connections from your clean ROM. Campaign progression beyond the second briefing is experimental. v14 remains the reproducible fallback. Arachnus practice is still separate. See the [route and controls](#release-history) below.
+
+**Experimental v16** adds timer-paced link transfers and a guest door echo. Use `python build.py clean.gba --version 16` on a clean input. See [measurements and limitations](docs/link-bursts.md). Both players need the same version.
 
 ## Co-op development roadmap
+
+See the [co-op architecture](docs/coop-architecture.md) for current limitations, the proposed door handshake and the testing plan.
 
 See [ROADMAP.md](ROADMAP.md) for the full co-op architecture, integration milestones, and independently claimable [GitHub work tickets](https://github.com/Algernon132/Fusion/issues). Start by claiming an unblocked issue and following the contribution workflow.
 
@@ -19,9 +23,9 @@ python build.py "/path/to/your/clean.gba"
 
 The builder checks the input is exactly 8 MiB and has SHA-1 `ca33f4348c2c05dd330d37b97e2c5a69531dfe87` (US game code AMTE). Other ROM revisions and already-patched ROMs are not supported.
 
-The default build now writes `dist/Fusion-Overdrive-v14.gba` and `dist/Fusion-Overdrive-v14.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 14` to pin this release or `--version 13` for the previous default. Versions 1 through 14 remain available. Use `--out` to change the output directory.
+The default build now writes `dist/Fusion-Overdrive-v15.gba` and `dist/Fusion-Overdrive-v15.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 14` for the previous playtest. Versions 1 through 15 remain available. Use `--out` to change the output directory.
 
-Run `sh tests/run_linked_v6.sh 14` for one controller-driven round trip on two linked mGBA cores. The harness uses the same dependencies listed below.
+Run `sh tests/run_linked_v6.sh 15` for the established v14 return-route smoke coverage on two linked mGBA cores. Set `FUSION_ROM` to your clean US ROM path to include the optional native graph check in unit tests.
 
 ## Verify the baseline
 
@@ -42,6 +46,16 @@ f6bd5abc873891030e51477589109fc994870191b6ecdaa235edef1fbe35ae2c  Fusion-Overdri
 ```
 
 ## Release history
+
+### v15 – Native Main Deck connections
+
+Use v15 on both systems. Follow the v14 instructions below for the ship, Navigation, Quarantine Bay, return briefing and Habitation Deck. The linked mGBA smoke run covers this round trip. The Arachnus practice shortcut in the bay is L + Select + Up.
+
+The builder verifies the clean image, then follows the Main Deck door pointer and destination indices. It scans 205 records. The current room list supports 62 directed connections among 30 native rooms. Practice shares a room with the campaign boss. These counts describe the table, not a completed playthrough.
+
+- `campaign_route.py` defines supported rooms, progression gates and optional controls. Native door coordinates and destinations come from the local image. A second door between the same pair of rooms needs a selector before it can be supported.
+- `campaign.s` checks inputs and progression, transmits the selected destination, and positions both players for the native loader. The host leads. Select shortcuts skip the approach walk. Lifts are coordinated transfers.
+- Native door records alone do not describe every progression event, lock or safe landing. Other areas, missile acquisition, the full boss path and rewards still need linked validation.
 
 ### v14 – Return briefing and Habitation Deck lift
 

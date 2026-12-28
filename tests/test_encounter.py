@@ -4,12 +4,15 @@ import unittest
 
 from build import make_ips, patch_records
 from test_coop_v5 import Cable, Endpoint, IO, SAMUS, STATE, runtime
+from test_campaign_route import fixture
 from test_navigation import V12, DEST
 from test_route import INPUT, ROOM, step
 
 V13 = runtime(13)
+V15 = runtime(15, rom=fixture())
 ACTOR = 0x030001B0
 HP = ACTOR + 20
+EVENT = 0x03000B87
 
 
 class EncounterTests(unittest.TestCase):
@@ -119,3 +122,114 @@ class ReturnTripTests(unittest.TestCase):
             host.set16(0x03000B86, event << 8)
             step(host)
             self.assertEqual(host.get32(DEST), 11 if event == 3 else 0)
+
+
+def report_v15(source, target=0):
+    payload = source | target << 5
+    check = 0
+    for shift in range(0, 10, 2):
+        check ^= payload >> shift & 3
+    return 0x7000 | check << 10 | payload
+
+
+class DataRoomTests(unittest.TestCase):
+    def setUp(self):
+        self.link = Cable(V15)
+        self.h, self.g = self.link.host, self.link.guest
+
+    def exchange(self):
+        for _ in range(40):
+            self.link.tick()
+            step(self.h)
+            step(self.g)
+
+    def pair(self, room, event):
+        for peer in (self.h, self.g):
+            peer.set16(ROOM, room << 8)
+            peer.u.mem_write(EVENT, bytes([event]))
+            peer.set32(DEST, 0)
+            peer.set32(STATE + 0xD8, 0)
+        self.exchange()
+
+    def test_v14_is_frozen_and_v15_refuses_it(self):
+        self.assertEqual(hashlib.sha256(make_ips(patch_records(14))).hexdigest(),
+                         "a908f3dcfc3717dc0282e82f84d7e4d10705ecbc6e952e81988a04d6d87c224e")
+        self.link.guest = Endpoint(1, runtime(14))
+        for _ in range(40):
+            self.link.tick()
+        self.assertEqual((self.h.session_state, self.link.guest.session_state), (5, 5))
+
+    def test_native_data_route_rooms_are_distinct(self):
+        self.exchange()
+        expected = {
+            70: 14, 33: 15, 21: 16, 9: 17, 12: 18, 61: 19,
+            60: 20, 13: 21, 35: 22, 10: 23, 14: 25, 41: 26,
+            19: 27, 34: 28, 40: 29, 42: 30, 32: 31,
+        }
+        for room, route in expected.items():
+            self.h.set16(ROOM, room << 8)
+            step(self.h)
+            payload = report_v15(route)
+            self.h.set16(IO + 0x122, payload)
+            self.h.poll(True, True)
+            self.assertEqual(self.h.get32(STATE + 0xC4) & 31, route)
+
+    def test_campaign_branch_and_elevator_shortcuts(self):
+        for room, event, keys, destination in [
+                (18, 3, 4 | 16, 14),
+                (70, 4, 4 | 16, 15),
+                (61, 4, 4 | 64, 20),
+                (60, 4, 4 | 32, 21),
+                (40, 7, 4 | 16, 30),
+                (42, 7, 4 | 16, 8)]:
+            with self.subTest(room=room):
+                self.link = Cable(V15)
+                self.h, self.g = self.link.host, self.link.guest
+                self.pair(room, event)
+                self.h.set16(INPUT, keys)
+                step(self.h)
+                self.assertEqual(self.h.get32(DEST), destination)
+
+    def test_data_room_waits_for_both_native_downloads(self):
+        for peer in (self.h, self.g):
+            peer.set16(ROOM, 40 << 8)
+        self.h.u.mem_write(EVENT, b"\x07")
+        self.g.u.mem_write(EVENT, b"\x06")
+        self.exchange()
+        self.h.set16(INPUT, 4 | 16)
+        step(self.h)
+        self.assertEqual(self.h.get32(DEST), 0)
+
+        self.g.u.mem_write(EVENT, b"\x07")
+        self.h.set16(INPUT, 0)
+        self.exchange()
+        self.h.set16(INPUT, 4 | 16)
+        step(self.h)
+        self.assertEqual(self.h.get32(DEST), 30)
+
+    def test_legitimate_arachnus_shares_damage(self):
+        self.h.set32(STATE + 0xE8, 1)
+        self.g.set32(STATE + 0xE8, 1)
+        for peer in (self.h, self.g):
+            peer.set16(ROOM, 38 << 8)
+            peer.u.mem_write(EVENT, b"\x07")
+            peer.set16(ACTOR, 1)
+            peer.u.mem_write(ACTOR + 29, b"\x3a")
+            peer.set16(HP, 150)
+        self.exchange()
+        self.h.set16(HP, 140)
+        self.g.set16(HP, 140)
+        self.exchange()
+        self.exchange()
+        self.assertEqual((self.h.get16(HP), self.g.get16(HP)), (130, 130))
+
+    def test_campaign_mark_preserves_arachnus_after_defeat(self):
+        for peer in (self.h, self.g):
+            peer.set16(ROOM, 38 << 8)
+            peer.u.mem_write(EVENT, b"\x0a")
+        self.exchange()
+        self.assertEqual(self.h.get32(STATE + 0xC4) & 31, 10)
+        for peer in (self.h, self.g):
+            peer.set32(STATE + 0xE8, 1)
+        self.exchange()
+        self.assertEqual(self.h.get32(STATE + 0xC4) & 31, 24)
