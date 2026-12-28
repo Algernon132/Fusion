@@ -1,4 +1,4 @@
-FUSION OVERDRIVE  /  Desktop preview 03
+FUSION OVERDRIVE  /  Desktop preview 04
 Windows x64  |  Local two-player  |  v16 Arrival
 
 1. Extract the ZIP. Run Fusion-Overdrive.exe.
@@ -25,10 +25,10 @@ Fire / cancel       X or B              J              Numpad 1
 L / R               LB / RB             Q / E          Numpad 4 / 6
 Select / Start      Back / Start        U / I          Numpad 7 / 8
 
-F1 shows controls. F2 switches pose, shot and damage updates.
+F1 shows controls. F2 switches between direct and cable sync.
 F3 switches between side-by-side and stacked views. F11 toggles fullscreen.
 Direct is the default. Both modes use desktop arrival checks and a link.
-Cable mode uses the original v16 poses, projectile effects and damage.
+F2 changes poses, shots, damage, enemy movement and door requests.
 P pauses both screens. M mutes host audio.
 Switching away pauses both games. Esc closes the app.
 Avoid Start + Select together. That exits the underlying Link Mode.
@@ -40,8 +40,26 @@ FIRST PLAYTEST
 - Lead left with P1. Both players should arrive in the docking corridor.
 - Continue left to the shaft, use Select + Up and head left again.
   Both players must advance the Navigation briefing with A.
-- The tested route continues to Quarantine Bay and back to Navigation.
-  Full campaign progression and co-op saving are still in development.
+- Leave Navigation to the left. Use Select + Up, then Select + Down.
+  Defeat the Hornoad in Quarantine Bay. Return right, then use Select +
+  Up and Select + Down again. Both players advance the second briefing.
+
+TO MISSILE DATA AND ARACHNUS
+
+- P1 exits right. Hold Select + Right through Operations to Navigation.
+  Both players tap A through the briefing. Use Select + Right again.
+- Use Select + Up twice, then Select + Left twice to reach Navigation.
+  After the briefing, Select + Left enters the gold Data Room.
+- EACH player walks left to the center of the terminal and stops.
+  Wait for the download message to clear. Both players move right off
+  the pad. P1 can then lead right back to Navigation.
+- Both players advance the outage briefing. P1 uses Select + Right
+  through the dark lobby, Select + Down in the shaft, and Select +
+  Right into the arena. The prototype places you past the one-way wall.
+  Use R + Fire for missiles. A knockout can break the link. Release
+  Select during dialogue.
+- The shortcuts are temporary. Progress beyond this encounter and
+  co-op saving are still in development.
 
 This is an unsigned experimental build. The Windows UI, sound and physical
 controllers need playtesting. The underlying game still uses an emulated

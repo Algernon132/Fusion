@@ -69,6 +69,67 @@ int main(int argc, char **argv) {
     REQUIRE(delayed && world.approvals == 11 && arrived());
     REQUIRE(room(0) == 16 && room(1) == 16);
     REQUIRE(R(0, 0xb87) == 3 && R(1, 0xb87) == 3);
+    REQUIRE(R(1, 0x60fc) == 8); // The three return crossings used cable reports.
+    REQUIRE(cores[1]->busRead32(cores[1], 0x030060f8) >= 250);
+    setDirect(true);
+    bool download = false, outage = false;
+    for (; frame < 15650; ++frame) {
+        unsigned h = 0, g = 0;
+        int r = room(0);
+        int station = r == 16 ? 6 : r == 9 ? 17 : r == 32 ? 31 : 0;
+        if (station && (R(0, 0x60e4) != station || NAV_STAGE(0) != 2 || NAV_STAGE(1) != 2)) {
+            h = g = frame % 12 < 4 ? KEY(A) : 0;
+        } else if (r == 16) {
+            h = KEY(RIGHT);
+        } else if (r == 18 || r == 70 || r == 33 || r == 21 || r == 9) {
+            h = KEY(SELECT) | KEY(RIGHT);
+        } else if (r == 12 || r == 61) {
+            h = KEY(SELECT) | KEY(UP);
+        } else if (r == 60 || r == 13 || (r == 32 && !download)) {
+            h = KEY(SELECT) | KEY(LEFT);
+        } else if (r == 39) {
+            // Approach on foot. P1 tries to exit while P2 stays at the terminal.
+            if (frame < 12000) {
+                h = positionX(0) > 490 ? KEY(LEFT) : 0;
+                g = positionX(1) > 490 ? KEY(LEFT) : 0;
+            } else {
+                unsigned confirm = frame % 12 < 4 ? KEY(A) : 0;
+                h = frame < 12500 ? confirm : KEY(RIGHT);
+                if (frame >= 12900) h |= KEY(SELECT);
+                g = frame < 12500 ? 0 : frame < 12900 ? confirm : frame < 13000 ? 0 : KEY(RIGHT);
+            }
+            if (frame == 12990) {
+                REQUIRE(arrived() && world.approvals == 22 && room(1) == 39);
+                REQUIRE(NAV_STAGE(0) == 2 && NAV_STAGE(1) == 0);
+                for (int i = 0; i < 2; ++i) {
+                    REQUIRE(R(i, 0xb87) == 7 && (R(i, 0x131b) & 1));
+                    REQUIRE(R(i, 0x1314) == 10 && R(i, 0x1316) == 10);
+                }
+                download = true;
+            }
+        } else if (r == 32 || r == 74 || r == 10) {
+            if (r == 74 && arrived() && room(1) == 74) outage = true;
+            h = KEY(SELECT) | KEY(RIGHT);
+        } else if (r == 38 && frame >= 15200 && frame < 15218) {
+            h = g = KEY(RIGHT);
+        } else if (r == 38 && frame >= 15535) {
+            h = KEY(R) | (frame % 19 < 4 ? KEY(B) : 0);
+            g = KEY(R) | (frame % 20 < 4 ? KEY(B) : 0);
+        } else if (r == 35) {
+            h = KEY(SELECT) | KEY(DOWN);
+        }
+        REQUIRE(advanceSession(h, g));
+        int16_t audio[4096];
+        takeAudio(audio, 2048);
+    }
+    REQUIRE(cores[1]->busRead32(cores[1], 0x030060f8) > 450);
+    REQUIRE(download && outage && arrived() && paired());
+    REQUIRE(world.approvals == 27 && R(1, 0x60fc) == 24);
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE(R(i, 0x6680) == 58 && R(i, 0x1314) < 10);
+        REQUIRE(room(i) == 38 && (R(i, 0x66d0) & 31) == 24);
+        REQUIRE(R(i, 0xb87) == 9 && (R(i, 0x131b) & 1));
+    }
     printf("host beam frames %u\n", rendered);
     endSession();
     printf("PASS %u arrivals, %u guest shot frames, %u guest damage publications\n",

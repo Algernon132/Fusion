@@ -95,14 +95,27 @@ MIN_EVENT = {(5, 11): 3, (5, 14): 3, (8, 26): 3,
 POINTERS = 0x79B894
 
 
-def native_room_table():
-    table = [0] * (max(room.native for room in ROOMS) + 1)
-    for room in ROOMS:
+# The frozen v15/v16 table labels the shaft at 40 as Missile Data.
+# On desktop follow the real Navigation 3 hatch to the terminal in 39.
+DESKTOP_ROOMS = tuple(Room(29, 39, room.name) if room.route == 29 else room
+                      for room in ROOMS)
+DESKTOP_SHORTCUTS = {**SHORTCUTS, (15, 16): RIGHT, (31, 29): LEFT,
+                     (29, 31): RIGHT, (31, 21): RIGHT, (21, 20): DOWN,
+                     (19, 18): LEFT, (18, 17): LEFT}
+DESKTOP_MIN_EVENT = {**MIN_EVENT, (15, 16): 3, (31, 29): 5, (29, 31): 7, (21, 22): 9}
+
+
+def native_room_table(*, desktop=False):
+    rooms = DESKTOP_ROOMS if desktop else ROOMS
+    table = [0] * (max(room.native for room in rooms) + 1)
+    for room in rooms:
         if room.route == 10:
             continue
         if table[room.native] or not 1 <= room.route <= 31:
             raise ValueError("Invalid room mapping")
         table[room.native] = room.route
+    if desktop:
+        table[74] = table[13]  # Power outage variant of the Operations lobby.
     return table
 
 
@@ -123,9 +136,20 @@ def read_doors(rom):
     raise ValueError("Missing door terminator")
 
 
-def connections(doors):
+def connections(doors, *, desktop=False):
     """Follow destination indices only within the supported room set."""
-    rooms = {room.native: room.route for room in ROOMS if room.route != 10}
+    table = native_room_table(desktop=desktop)
+    rooms = {n: route for n, route in enumerate(table) if route}
+    if desktop:
+        # Redirected arrivals share a token only when supported exits match.
+        def exits(native):
+            return {tuple(r[2:8]) for r in doors if r[1] == native and r[6]
+                    and r[6] < len(doors) and doors[r[6]][1] in rooms}
+        if exits(13) != exits(74):
+            raise ValueError("Operations lobby variant has different exits")
+        del rooms[74]
+    shortcuts = DESKTOP_SHORTCUTS if desktop else SHORTCUTS
+    gates = DESKTOP_MIN_EVENT if desktop else MIN_EVENT
     seen = set()
     for row in doors:
         _, room, x, right, y, bottom, target, facing = row[:8]
@@ -137,10 +161,12 @@ def connections(doors):
         if other not in rooms:
             continue
         pair = rooms[room], rooms[other]
+        if desktop and pair == (8, 26):
+            continue  # Unsupported west branch ends in a vertical shaft.
         if pair in seen:
             raise ValueError(f"Multiple doors need a selector for {pair}")
         seen.add(pair)
-        minimum = MIN_EVENT.get(pair, 0)
+        minimum = gates.get(pair, 0)
         if right == x:
             # Horizontal hatches use the signed entry offset for direction.
             key = LEFT if facing < 128 else RIGHT
@@ -151,17 +177,17 @@ def connections(doors):
                 lo, hi = x-1, x+1
             yield edge(*pair, key, lo, y, x_end=hi, y_end=bottom+1,
                        door_x=x, door_y=bottom, min_event=minimum)
-        if pair in SHORTCUTS:
-            yield edge(*pair, SHORTCUTS[pair], x, bottom, shortcut=True,
+        if pair in shortcuts:
+            yield edge(*pair, shortcuts[pair], x, bottom, shortcut=True,
                        min_event=minimum)
 
 
-def assembly(rom):
-    records = list(connections(read_doors(rom)))
+def assembly(rom, *, desktop=False):
+    records = list(connections(read_doors(rom), desktop=desktop))
     # Practice deliberately enters via the antechamber's real boss door.
     boss = next(r for r in records if (r.source, r.destination) == (23, 24))
     records.append(edge(9, 10, UP, boss.door_x, boss.door_y, shortcut=True))
-    table = native_room_table()
+    table = native_room_table(desktop=desktop)
     lines = [".align 4", "v15_room_table:",
              ".byte " + ", ".join(map(str, table)), ".align 4", "v15_edge_table:"]
     keys = set()

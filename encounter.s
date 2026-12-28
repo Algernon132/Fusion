@@ -30,6 +30,24 @@ encounter_tick:
     str r9,[r5,#4]
 enemy_check:
 .if DESKTOP
+    cmp r1,#0
+    beq desktop_no_position
+    ldr r0,[r4,#0xf4]
+    ldr r2,[r4,#0x6d0]
+    orr r2,r8,r2,lsl #16
+    cmp r0,r2
+    bne desktop_no_position
+    ldr r0,[r4,#8]
+    cmp r0,#17
+    bne desktop_no_position
+    ldr r0,[r4,#0xf0]
+    strh r0,[r6,#4]
+    mov r0,r0,lsr #16
+    strh r0,[r6,#2]
+    ldr r0,[r4,#0xf8]
+    add r0,r0,#1
+    str r0,[r4,#0xf8]
+desktop_no_position:
     ; Same monotonic merge as enemy_receive. A repeated cable total is harmless.
     ldr r0,[r4,#0x69c]
     mov r2,r0,lsr #16
@@ -162,6 +180,12 @@ enemy_receive:
     strhi r3,[r5,#12]
     b combat_return
 enemy_position:
+.if DESKTOP
+    ; Do not let a delayed single-axis cable report undo the paired update.
+    ldr r1,[r4,#0xf4]
+    cmp r1,#0
+    bne combat_return
+.endif
     ldr r1,[r4,#8]
     cmp r1,#17
     ldrbeq r1,[r6,#29]

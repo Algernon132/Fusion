@@ -261,7 +261,7 @@ def assemble(version=4, rom=None, *, desktop=False):
             from campaign_route import assembly, native_room_table
             if rom is None:
                 raise ValueError("v15 requires a local door table")
-            link_source = f".equ ROOM_LAST,{len(native_room_table())-1}\n" + link_source + assembly(rom)
+            link_source = f".equ ROOM_LAST,{len(native_room_table())-1}\n" + link_source + assembly(rom, desktop=desktop)
         link_source = flags + "\n".join(line.split(";")[0] for line in link_source.splitlines())
         link_code = bytes(Ks(KS_ARCH_ARM, KS_MODE_ARM).asm(link_source, V5_EXT_ADDR)[0])
         records.append((V5_EXT_OFFSET, link_code))

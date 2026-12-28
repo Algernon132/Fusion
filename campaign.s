@@ -34,6 +34,7 @@ route_schedule:
     ldr r1,[r4,#0xd4]
     cmp r1,#0
     bne route_schedule_pack
+.if DESKTOP == 0
     cmp r0,#29
     bne route_schedule_station
     ldr r2,=0x03000b87
@@ -41,6 +42,7 @@ route_schedule:
     cmp r2,#7
     movhs r1,r0
     b route_schedule_pack
+.endif
 route_schedule_station:
     ldr r2,[r4,#0xe4]
     mov r3,r2,lsr #8
@@ -170,6 +172,24 @@ visit_idle:
     beq route_wait
 
 
+.if DESKTOP
+    ; Operations has its doors on the left. Avoid the central lift shaft.
+    cmp r7,#19
+    cmpne r7,#20
+    bne other_lift
+    ldr r0,[r4,#0xdc]
+    cmp r0,#24
+    bne journey_separate
+    mov r0,#288
+    strh r0,[r5,#0x16]
+    cmp r7,#19
+    moveq r0,#1216
+    movne r0,#576
+    sub r0,r0,#1
+    strh r0,[r5,#0x18]
+    b journey_separate
+other_lift:
+.endif
     ; The native lift tile opens into a pit. Place both players on the
     ; right landing before applying normal partner separation.
     cmp r7,#11
@@ -235,17 +255,41 @@ route_station_store:
 route_campaign_mark:
     cmp r7,#29
     bne route_encounter
+.if DESKTOP
+    ; A download sets event 7 before the message is dismissed. Reuse the
+    ; station handshake and wait for each player to step off the terminal.
+    mov r0,#29
+    str r0,[r4,#0xe4]
+.endif
     ldr r0,=0x03000b87
     ldrb r0,[r0]
     cmp r0,#7
     movhs r0,#1
     strhs r0,[r4,#0xe8]
+.if DESKTOP
+    blo route_encounter
+    ldrb r0,[r5,#1]
+    cmp r0,#55
+    cmpne r0,#57
+    beq route_encounter
+    ldr r0,=0x0300131b
+    ldrb r0,[r0]
+    tst r0,#1
+    movne r0,#29
+    orrne r0,r0,#0x200
+    strne r0,[r4,#0xe4]
+.endif
 
 route_encounter:
     cmp r7,#9
     beq route_enemy
+.if DESKTOP
+    cmp r7,#24
+    beq boss_landing
+.endif
     cmp r7,#10
     bne check_boss
+boss_landing:
     ldr r1,[r4,#0xdc]
     cmp r1,#24
     bne route_enemy
@@ -253,6 +297,17 @@ route_encounter:
     mov r1,#3072
     strh r1,[r5,#0x16]
     mov r1,#1600
+.if DESKTOP
+    ; Use the reveal landing in campaign, keeping native HP and equipment.
+    cmp r7,#24
+    bne practice_supplies
+    ldr r2,[r4,#8]
+    cmp r2,#17
+    addeq r1,r1,#48
+    strh r1,[r5,#0x18]
+    b route_enemy
+practice_supplies:
+.endif
     ldr r2,=0x03001310
     mov r3,#1
     strb r3,[r2,#11]
@@ -273,6 +328,17 @@ route_freshness:
     subne r0,r0,#1
     strne r0,[r4,#0xdc]
     bne route_wait
+.if DESKTOP
+    ldr r0,[r4,#0xec]
+    tst r0,#0x80000000
+    beq route_serial
+    tst r0,#0x40000000
+    beq route_wait
+    and r2,r0,#31
+    orr r0,r7,r2,lsl #5
+    b route_have_peer
+route_serial:
+.endif
     ldr r0,[r4,#0xc8]
     cmp r0,#0
     beq route_wait
@@ -285,6 +351,7 @@ route_freshness:
     cmp r0,#40
     blo route_wait
     ldr r0,[r4,#0xc4]
+route_have_peer:
     and r1,r0,#31
     ; A guest can finish loading while the host is counting down.
     ldr r2,[r4,#0xd4]
@@ -309,6 +376,7 @@ route_freshness:
     beq route_host_readiness
     cmp r7,#29
     bne route_host_pending
+.if DESKTOP == 0
     ldr r2,=0x03000b87
     ldrb r2,[r2]
     cmp r2,#7
@@ -318,6 +386,7 @@ route_freshness:
     cmp r0,r7
     bne route_wait
     b route_host_pending
+.endif
 route_host_readiness:
     ldr r2,[r4,#0xe4]
     mov r3,r2,lsr #8
@@ -524,6 +593,13 @@ route_go:
 .endif
     cmp r1,r0
     bne route_wait
+.if DESKTOP
+    ldr r1,[r4,#0xec]
+    tst r1,#0x80000000
+    ldrne r1,[r4,#0xfc]
+    addne r1,r1,#1
+    strne r1,[r4,#0xfc]
+.endif
     str r0,[r4,#0x6d0]
     mov r0,#360
     str r0,[r4,#0x6d4]

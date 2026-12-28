@@ -16,7 +16,7 @@ bash desktop/build.sh campaign /path/to/clean.gba
 bash desktop/build.sh windows /path/to/clean.gba
 ```
 
-The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-03.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
+The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-04.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
 
 ## How it works
 
@@ -38,6 +38,10 @@ All addresses below are Link Mode IWRAM on the desktop build only. Menu initiali
 
 | Address | Contents | Writer |
 |---|---|---|
+| 030060EC–EF | Route report, bit 31 direct, bit 30 valid source, low five bits request or readiness | Desktop coordinator |
+| 030060F0–F3 | Host actor X/Y, two halfwords | Desktop coordinator |
+| 030060F4–F7 | Actor ID and visit, cleared before publishing each frame | Desktop coordinator |
+| 030060F8–FF | Counts of applied guest positions and accepted direct requests | ARM guest |
 | 03006694–97 | Peer visit, with arrival bit gated on joint agreement | Desktop coordinator |
 | 03006698–9B | Complete effect batch ready | Coordinator sets, renderer consumes |
 | 0300669C–9F | Visit, actor ID and cumulative peer damage | Desktop coordinator |
@@ -53,9 +57,17 @@ The smoke test switches to cable poses and back, checks the direct read counter 
 
 - **Door agreement** runs in both modes. The host still chooses a supported exit using v16. The desktop reads both native location halfwords and reset markers between frames. It withholds the loaded bit until the complete numbered visits and locations match. A temporarily missing marker, a selection by itself or a previous visit cannot satisfy that check. The existing gameplay watchdog remains local. Entrance placement and joint timeout recovery remain open.
 - **Shots** use the existing native primary projectile scan. Each batch replaces all 16 remote effects, including removals. Only the sender runs native collision. The renderer discards superseded cable predictions so they cannot reappear after F2. The test covers Power Beam fire. Missile and bomb visuals still need playtesting.
-- **Damage** takes the higher cumulative contribution for the current actor and visit. Duplicate serial reports therefore do not count twice. This targets Hornoad and Arachnus. Only Hornoad has desktop campaign test coverage. Enemy movement still uses the link.
+- **Damage** takes the higher cumulative contribution for the current actor and visit. Duplicate serial reports therefore do not count twice. This targets Hornoad and Arachnus. Only Hornoad has desktop campaign test coverage. Preview 04 adds a direct movement path.
 - **Campaign test** uses controller inputs shared with the linked harness. On the first crossing it injects an old visit and withholds the guest reset marker for one tick. It then checks eight arrivals through Quarantine Bay, guest-only damage, host Power Beam sprite entries, effect expiry after switching to cable mode, and the second briefing after eleven arrivals. Test-only memory edits are confined to the campaign runner.
 
-Next, move host enemy positions into paired, visit-scoped snapshots and measure the result against the cable path. Keep the ordinary v16 ROM build reproducible.
+## Missile Data and the outage (Preview 04)
 
-The desktop preview inherits v16 campaign limits, including host-led transitions, the 31-ID route table and no durable checkpoints. It adds no network service.
+The original link still establishes the session. In direct mode the coordinator forwards station readiness and a pending host selection between frames. Only a matching native location and equal tokens, or a pending selection exactly one visit ahead, can validate a report. The guest checks the local edge and expected token. The host waits for guest commitment and both cores still require joint arrival. F2 keeps cable reports available for comparison.
+
+The guest applies both host coordinates together for an active slot 2 Hornoad or Arachnus in the same visit. Native AI, animation and collision still run on each side. In the scripted Hornoad approach, frames 3100 through 3400, the mean Euclidean separation fell from 4.19 to 0.21 pixels versus Preview 03 with the same inputs. This measures sprite coordinates, not latency or AI agreement.
+
+The desktop graph follows Navigation 3 to room 39. The frozen GBA graph names shaft 40 as the terminal. The unsupported west branch is disabled on desktop. Room 74 replaces lobby 13 after the outage. They share a route token after a supported exit comparison at build time. Arrival checks still compare the actual native locations. The Operations lifts use left landings. Both games must leave the download stance with event 7 and missiles before the host can depart. This also resets station readiness for the return briefing.
+
+The campaign test now checks 27 arrivals from the ship through the outage to Arachnus, including a host exit attempt while the guest remains on the terminal. The arena uses the reveal landing from practice because the upper corridor has a one-way wall. Campaign entry bypasses practice supplies and healing. The landing, lift placement and Select shortcuts are temporary. This is a route through the early game, with a 31-token limit and no persistent checkpoint. The next combat milestone is a verified defeat, Core-X reward and Morph Ball exit on both instances.
+
+The test stops during the opening missile volley while the link is live. A longer trial with uneven damage showed the survivor losing link freshness when the other game entered native death. A separate movement pattern also lost pairing near the reveal. Investigate the per-core gameplay poll and native KO path before treating this as a repeatable full fight. Restart the app if the session stalls.

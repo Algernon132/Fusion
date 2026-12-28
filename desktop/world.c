@@ -2,7 +2,8 @@
 #include <mgba/core/core.h>
 
 enum {
-    BASE = 0x03006000, LOCAL = BASE + 0x480, ACTOR = BASE + 0x680,
+    BASE = 0x03006000, ROUTE = BASE + 0xec, XY = BASE + 0xf0, STAMP = BASE + 0xf4,
+    NATIVE_ACTOR = 0x030001b0, LOCAL = BASE + 0x480, ACTOR = BASE + 0x680,
     DOOR = BASE + 0x694, BATCH = BASE + 0x698, DAMAGE = BASE + 0x69c,
     TOKEN = BASE + 0x6d0, WAITING = BASE + 0x6d4, RESET_SEEN = BASE + 0x6dc,
     EFFECTS = BASE + 0x700, LOCATION = 0x0300002c
@@ -20,6 +21,40 @@ static void doors(struct mCore *c[2], struct WorldStats *stats, uint16_t a, uint
     }
     c[0]->busWrite32(c[0], DOOR, approve ? b : b & ~32u);
     c[1]->busWrite32(c[1], DOOR, approve ? a : a & ~32u);
+}
+
+// Bit 31 selects direct reports. Bit 30 indicates a common source room.
+// The guest still resolves and validates the exit in the native door table.
+static void routeReports(struct mCore *c[2], uint16_t host, uint16_t guest, bool same) {
+    uint32_t status = 0x80000000u;
+    uint32_t pending = c[0]->busRead32(c[0], BASE + 0xd4);
+    bool selection = pending && pending == (host & 31) && !(host & 32) &&
+        c[0]->busRead32(c[0], WAITING) && !c[1]->busRead32(c[1], WAITING) &&
+        (host >> 6) == (((guest >> 6) + 1) & 1023);
+    if (same && (host == guest || selection)) status |= 0x40000000u;
+    unsigned station = c[1]->busRead16(c[1], BASE + 0xe4);
+    unsigned ready = (station >> 8) == 2 ? station & 31 : 0;
+    c[0]->busWrite32(c[0], ROUTE, status | ready);
+    c[1]->busWrite32(c[1], ROUTE, status | (selection ? pending : 0));
+}
+
+// Only validated live slot 2 encounters can drive the guest. The ARM consumer
+// rechecks the visit and native actor before applying both axes together.
+static void movement(struct mCore *c[2], unsigned id, uint16_t visit) {
+    for (int i = 0; i < 2; ++i) {
+        unsigned hp = c[i]->busRead16(c[i], NATIVE_ACTOR + 20);
+        if (c[i]->busRead32(c[i], ACTOR) != id ||
+            c[i]->busRead8(c[i], NATIVE_ACTOR + 29) != id ||
+            !(c[i]->busRead16(c[i], NATIVE_ACTOR) & 1) ||
+            !hp || hp > (id == 118 ? 4u : 150u)) return;
+    }
+    unsigned x = c[0]->busRead16(c[0], NATIVE_ACTOR + 4);
+    unsigned y = c[0]->busRead16(c[0], NATIVE_ACTOR + 2);
+    if (id == 118) {
+        if (x < 256 || x > 1792 || y < 256 || y > 640) return;
+    } else if (x < 2944 || x > 3904 || y < 1600 || y > 1984) return;
+    c[1]->busWrite32(c[1], XY, x | (y << 16));
+    c[1]->busWrite32(c[1], STAMP, ((uint32_t)visit << 16) | id);
 }
 
 static unsigned effects(struct mCore *from, struct mCore *to) {
@@ -57,6 +92,8 @@ void syncWorld(struct mCore *c[2], struct WorldStats *stats, bool direct) {
             active = false;
             continue;
         }
+        c[i]->busWrite32(c[i], ROUTE, 0);
+        c[i]->busWrite32(c[i], STAMP, 0);
         c[i]->busWrite32(c[i], DOOR, 0);
         c[i]->busWrite32(c[i], BATCH, 0);
         c[i]->busWrite32(c[i], DAMAGE, 0);
@@ -66,12 +103,14 @@ void syncWorld(struct mCore *c[2], struct WorldStats *stats, bool direct) {
     unsigned location = c[0]->busRead16(c[0], LOCATION);
     bool same = location == c[1]->busRead16(c[1], LOCATION);
     doors(c, stats, a, b, same);
+    if (direct) routeReports(c, a, b, same);
     if (!direct || !same || a != b || (a && !(a & 32))) return;
     for (int i = 0; i < 2; ++i)
         if (c[i]->busRead32(c[i], WAITING) || !c[i]->busRead32(c[i], BASE + 0xd0) ||
             c[i]->busRead16(c[i], 0x03000be0) != 2) return;
     unsigned room = location >> 8;
     unsigned id = room == 71 ? 118 : room == 38 ? 58 : 0;
+    if (id) movement(c, id, a);
     for (int i = 0; i < 2; ++i) {
         struct mCore *from = c[i], *to = c[1-i];
         if (effects(from, to)) ++stats->shotFrames[i];
