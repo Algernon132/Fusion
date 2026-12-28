@@ -2,6 +2,8 @@
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
+**v13 is the development baseline.** Play from the ship to Quarantine Bay. Arachnus is a separate practice encounter. See the [route and controls](#release-history) below.
+
 ## Co-op development roadmap
 
 See [ROADMAP.md](ROADMAP.md) for the full co-op architecture, integration milestones, and independently claimable [GitHub work tickets](https://github.com/Algernon132/Fusion/issues). Start by claiming an unblocked issue and following the contribution workflow.
@@ -17,7 +19,24 @@ python build.py "/path/to/your/clean.gba"
 
 The builder checks the input is exactly 8 MiB and has SHA-1 `ca33f4348c2c05dd330d37b97e2c5a69531dfe87` (US game code AMTE). Other ROM revisions and already-patched ROMs are not supported.
 
-The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/Fusion-Overdrive-v4.ips`. Run the GBA file in mGBA or apply the IPS file to the supported clean ROM. Start a new save for initial equipment changes. Use `--version 3` for the standalone arena, `--version 2` for the previous story-only release, `--version 1` to reproduce the initial proof of concept and `--out` to specify an alternative local output directory.
+The default build now writes `dist/Fusion-Overdrive-v13.gba` and `dist/Fusion-Overdrive-v13.ips`. Run the GBA in two linked mGBA instances with the same version, or apply the IPS to the clean ROM. Use `--version 13` to pin this release. Scripts expecting the previous default must specify `--version 4`. Versions 1 through 13 remain available. Use `--out` to change the output directory.
+
+## Verify the baseline
+
+```sh
+python -m unittest discover -s tests
+sh tests/run_linked_v6.sh 13
+sh tests/run_linked_v6.sh 13 stress
+```
+
+Unit tests run without a ROM. The last two commands require the local v13 build, curl, sha256sum, tar, CMake, a C compiler and timeout. Each builds pinned mGBA 0.11.0 from source. The first linked run covers 13 startup offsets and two late joins. The stress run disconnects the guest for 150 frames in three independent runs at offset 42, during the bay fight, the practice transition and the missile sequence. It checks timeout, recovery, matching rooms and roles, then completes the normal encounter and save checks. The harness uses the [mGBA driver workaround](tests/stress_v11.md). Physical cable recovery remains unverified.
+
+Expected SHA-256 digests for v13
+
+```text
+14ae6c2187f16cb18bbbd5e5901217603582e1df2fe861257a79b1a002a2b26b  Fusion-Overdrive-v13.gba
+f6bd5abc873891030e51477589109fc994870191b6ecdaa235edef1fbe35ae2c  Fusion-Overdrive-v13.ips
+```
 
 ## Release history
 
@@ -87,7 +106,7 @@ This is an isolated Link Mode activity. The drones share a clock and shield. The
 #### Implementation and checks
 
 - Handshake 0x5e01–03. A 0111 report contains two folded check bits, local down status, three mode bits, two round bits and a four-bit absolute score. The host chooses the wave and shield. The guest reports cumulative damage. Only matching reports in a live session count toward rescue. The small epoch assumes an ordered cable and wraps after four rounds.
-- Additional private IWRAM 0x030060a0–0x030060bb and room-only OBJ tiles 987–1007. No new hooks. The default build stays v4.
+- Additional private IWRAM 0x030060a0–0x030060bb and room-only OBJ tiles 987–1007. No new hooks.
 - Run `python -m unittest discover -s tests` and `sh tests/run_linked_v6.sh 9` after building v9. The linked run includes previous practice and sentinel checks, then a guest rescue, victory, second challenge, team KO, restored practice energy, rejoin and unchanged saves.
 
 ### v8 – Sentinel encounter

@@ -316,13 +316,23 @@ static void checkSentinel(void) {
 #include "stress_v8.h"
 #endif
 
+#ifdef ENCOUNTER_STRESS
+#include "link_interrupt.h"
+#endif
+
 int main(int argc, char **argv) {
     void *before[2] = {NULL, NULL};
     CHECK(!strcmp(projectVersion, "0.11.0"));
 #ifdef COOP_STRESS
     CHECK(argc == 7);
 #else
+#ifdef ENCOUNTER_STRESS
+    CHECK(argc == 5);
+    int fault = atoi(argv[4]);
+    CHECK(fault == 3480 || fault == 3730 || fault == 4180);
+#else
     CHECK(argc == 4);
+#endif
 #endif
     int offset = atoi(argv[2]);
     late = atoi(argv[3]);
@@ -358,7 +368,20 @@ int main(int argc, char **argv) {
 #endif
         if (frame >= ROUTE_START && frame < ROUTE_END) {
             checkRoute();
+#ifdef ENCOUNTER_STRESS
+            unsigned input[2] = {keys(0), keys(1)};
+            if (frame == fault + 140) CHECK(!R(0, 0x600c) && !R(1, 0x600c));
+            if (frame == fault + 195) {
+                CHECK(R(0, 0x2d) == R(1, 0x2d));
+                for (int i = 0; i < 2; ++i) {
+                    CHECK(R(i, 0x6034) == 4 && R(i, 0x6040) && R(i, 0x600c));
+                    CHECK(R(i, 0x6008) == (i ? 17 : 1));
+                }
+            }
+            cableStep(frame - fault, input, 0);
+#else
             advance();
+#endif
             continue;
         }
 #endif

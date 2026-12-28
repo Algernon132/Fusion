@@ -1,14 +1,20 @@
 # Fusion Overdrive — Full co-op roadmap
 
-**Status:** planning baseline, 2026-12-27. [All work tickets](https://github.com/Algernon132/Fusion/issues).
+**Development baseline — v13** · [All work tickets](https://github.com/Algernon132/Fusion/issues?q=is%3Aissue)
 
 ## Goal and baseline
 
 The goal is a two-player linked co-op modification that can support a continuous campaign session, with each player independently controlling their character using the existing native movement, collision, and animation, and a shared, consistent game world. Preserve the integrated Link Mode menu and standalone story mode. Do not distribute the original game, modified ROMs, extracted game assets, saves, or BIOS. Contributors supply their own supported clean ROM locally; repository changes are original patch-building code, tests, and documentation only.
 
-**Working baseline:** v4 loads the native chamber on both endpoints, independently simulates each local player's movement, transmits four tagged words with a checksum, and draws a remote avatar with separate graphics/palette; local cameras are independent. It isolates the room, suppresses actors, and avoids saving. Native room entry and visuals were smoke-tested; modeled packet tests cover basic errors and reconnect. The tester reported the latest build worked. The exact linked-emulator setup, duration, and tested scenarios still need recording (F01). This does not establish synchronized combat or campaign completion.
+Both consoles start at the ship with normal equipment. The playable route reaches Quarantine Bay via Navigation. Hornoad damage is shared. The optional Arachnus shortcut grants practice missiles and skips intervening progression. See the [playtest instructions](README.md#release-history).
 
-Existing reference points: `coop.s`, `coop_build.py`, `build.py`, `tests/test_coop.py`, `tests/test_link.py`, `tests/test_build.py`, `README.md`. Keep the version 4 build reproducible rather than silently replacing its semantics. Do not use live GBA link interoperability claims based on modeled SIO tests alone.
+## Next milestones
+
+1. **v14 reliability** — Exercise repeated doors in both directions, including a dropped transfer and a partner far from the door. Compare the current 12-tick announcement with explicit peer acknowledgment. Require a bounded recovery path before changing gameplay.
+2. **Campaign progression** — Synchronize the post-bay event, backtracking, navigation gates and one-time missile unlock. Confirm both players can reach Arachnus without practice inputs.
+3. **Boss completion** — Prove that reconnects preserve damage across phases and that both consoles agree on defeat, reward and exit. Follow with checkpoint recovery and longer campaign runs.
+
+Keep v13 reproducible with `--version 13` and run the [baseline checks](README.md#verify-the-baseline). Preserve historical versions including v4. Emulator results do not establish hardware compatibility.
 
 ## Recommended design (provisional, ratify at F02/F03)
 
@@ -21,25 +27,25 @@ Existing reference points: `coop.s`, `coop_build.py`, `build.py`, `tests/test_co
 
 ## Work queue
 
-Tickets are intentionally unassigned. Sizes M/L/XL are complexity bands, not delivery estimates. A dependency means an agreed interface plus a working prerequisite before dependent integration; exploratory investigation and isolated tests can start earlier if they do not alter shared hooks.
+Check live GitHub claims before starting. The table records the v13 review and original integration dependencies. Sizes M/L/XL are complexity bands, not delivery estimates. A dependency means an agreed interface plus a working prerequisite before dependent integration; exploratory investigation and isolated tests can start earlier if they do not alter shared hooks.
 
-| Ticket | Workstream | Size | Blocked by |
-|---|---|---|---|
-| [F01 / #1](https://github.com/Algernon132/Fusion/issues/1) | Record v4 baseline and reproducible linked-emulator test harness | M | Ready |
-| [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Publish engine hook, memory and ownership contract | M | Ready |
-| [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Design versioned reliable link transport and state synchronization | L | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1), [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) |
-| [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Session lifecycle, lobby, roles and deterministic reconnect | L | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) |
-| [F05 / #5](https://github.com/Algernon132/Fusion/issues/5) | Harden second-player movement representation and graphics | L | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) |
-| [F06 / #8](https://github.com/Algernon132/Fusion/issues/8) | Synchronize room actors and enemies under host authority | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) |
-| [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) | Coordinate room transitions, spawn and camera independence | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) |
-| [F08 / #9](https://github.com/Algernon132/Fusion/issues/9) | Implement projectiles, authoritative hits and multiplayer damage | XL | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F06 / #8](https://github.com/Algernon132/Fusion/issues/8) |
-| [F09 / #10](https://github.com/Algernon132/Fusion/issues/10) | Synchronize pickups, upgrades and shared progression state | XL | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) |
-| [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) | Adapt scripted progression, gates and interactive world events | XL | [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10) |
-| [F11 / #12](https://github.com/Algernon132/Fusion/issues/12) | Support boss encounters and co-op encounter balancing | XL | [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F08 / #9](https://github.com/Algernon132/Fusion/issues/9), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10), [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) |
-| [F12 / #13](https://github.com/Algernon132/Fusion/issues/13) | Separate co-op checkpoints, saves and recovery from story slots | XL | [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10), [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) |
-| [F13 / #14](https://github.com/Algernon132/Fusion/issues/14) | Integrate co-op menus, HUD, partner status and pause/recovery UX | L | [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F08 / #9](https://github.com/Algernon132/Fusion/issues/9), [F12 / #13](https://github.com/Algernon132/Fusion/issues/13) |
-| [F14 / #4](https://github.com/Algernon132/Fusion/issues/4) | Measure performance, run compatibility and full-run regression gates ([QA matrix](docs/qa-matrix.md); initial CI and linked v4 measurements recorded, release gate open) | L | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1), [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) |
-| [F15 / #15](https://github.com/Algernon132/Fusion/issues/15) | Integrate and ship patch-only co-op release | L | [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F08 / #9](https://github.com/Algernon132/Fusion/issues/9), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10), [F10 / #11](https://github.com/Algernon132/Fusion/issues/11), [F11 / #12](https://github.com/Algernon132/Fusion/issues/12), [F12 / #13](https://github.com/Algernon132/Fusion/issues/13), [F13 / #14](https://github.com/Algernon132/Fusion/issues/14), [F14 / #4](https://github.com/Algernon132/Fusion/issues/4) |
+| Ticket | Workstream | Size | Original dependencies | Status and remaining work |
+|---|---|---|---|---|
+| [F01 / #1](https://github.com/Algernon132/Fusion/issues/1) | Record v4 baseline and reproducible linked-emulator test harness | M | — | Complete in [PR #17](https://github.com/Algernon132/Fusion/pull/17). Independent linked baseline and modeled faults |
+| [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Publish engine hook, memory and ownership contract | M | — | Complete in [PR #18](https://github.com/Algernon132/Fusion/pull/18). Preserve the documented limits on unverified memory |
+| [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Design versioned reliable link transport and state synchronization | L | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1), [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Reference model in [PR #19](https://github.com/Algernon132/Fusion/pull/19). Verify reliable delivery and room epochs in game |
+| [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Session lifecycle, lobby, roles and deterministic reconnect | L | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Reattach tested in mGBA. Verify stale sessions and safe abort |
+| [F05 / #5](https://github.com/Algernon132/Fusion/issues/5) | Harden second-player movement representation and graphics | L | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3) | Remote movement works. Check pose coverage and crowded scenes |
+| [F06 / #8](https://github.com/Algernon132/Fusion/issues/8) | Synchronize room actors and enemies under host authority | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Selected encounters share HP. Generalize spawn, AI and despawn authority |
+| [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) | Coordinate room transitions, spawn and camera independence | XL | [F02 / #2](https://github.com/Algernon132/Fusion/issues/2), [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6) | Host-led route works. Test lost transitions, backtracking and explicit acknowledgment |
+| [F08 / #9](https://github.com/Algernon132/Fusion/issues/9) | Implement projectiles, authoritative hits and multiplayer damage | XL | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F06 / #8](https://github.com/Algernon132/Fusion/issues/8) | Projectiles and shared damage work in selected fights. Verify hit attribution and rewards |
+| [F09 / #10](https://github.com/Algernon132/Fusion/issues/10) | Synchronize pickups, upgrades and shared progression state | XL | [F03 / #3](https://github.com/Algernon132/Fusion/issues/3), [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7) | Implement shared pickups and durable unlocks |
+| [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) | Adapt scripted progression, gates and interactive world events | XL | [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10) | Navigation works on the opening route. Synchronize story flags and gates |
+| [F11 / #12](https://github.com/Algernon132/Fusion/issues/12) | Support boss encounters and co-op encounter balancing | XL | [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F08 / #9](https://github.com/Algernon132/Fusion/issues/9), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10), [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) | Arachnus practice only. Verify phases, defeat, reward and exit once |
+| [F12 / #13](https://github.com/Algernon132/Fusion/issues/13) | Separate co-op checkpoints, saves and recovery from story slots | XL | [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10), [F10 / #11](https://github.com/Algernon132/Fusion/issues/11) | Story saves isolated. Implement separate co-op checkpoint and resume |
+| [F13 / #14](https://github.com/Algernon132/Fusion/issues/14) | Integrate co-op menus, HUD, partner status and pause/recovery UX | L | [F04 / #6](https://github.com/Algernon132/Fusion/issues/6), [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F08 / #9](https://github.com/Algernon132/Fusion/issues/9), [F12 / #13](https://github.com/Algernon132/Fusion/issues/13) | Link Mode and status available. Complete pause and recovery UI |
+| [F14 / #4](https://github.com/Algernon132/Fusion/issues/4) | Measure performance, run compatibility and full-run regression gates ([QA matrix](docs/qa-matrix.md); initial CI and linked v4 measurements recorded, release gate open) | L | [F01 / #1](https://github.com/Algernon132/Fusion/issues/1), [F02 / #2](https://github.com/Algernon132/Fusion/issues/2) | Linked coverage through v13. Measure sustained load and complete a campaign run |
+| [F15 / #15](https://github.com/Algernon132/Fusion/issues/15) | Integrate and ship patch-only co-op release | L | [F05 / #5](https://github.com/Algernon132/Fusion/issues/5), [F06 / #8](https://github.com/Algernon132/Fusion/issues/8), [F07 / #7](https://github.com/Algernon132/Fusion/issues/7), [F08 / #9](https://github.com/Algernon132/Fusion/issues/9), [F09 / #10](https://github.com/Algernon132/Fusion/issues/10), [F10 / #11](https://github.com/Algernon132/Fusion/issues/11), [F11 / #12](https://github.com/Algernon132/Fusion/issues/12), [F12 / #13](https://github.com/Algernon132/Fusion/issues/13), [F13 / #14](https://github.com/Algernon132/Fusion/issues/14), [F14 / #4](https://github.com/Algernon132/Fusion/issues/4) | Pending campaign verification and patch-only release |
 
 ## Milestones and exit gates
 
@@ -56,20 +62,18 @@ Gates are integration milestones, not strict calendar phases. F14 begins immedia
 
 ## Parallel contributor model
 
-1. **Now:** one owner for F01 (test baseline), one for F02 (engine/layout contract). QA owner may draft F14's matrix while G0 is underway.
-2. **After G0:** transport owner F03 and independent QA owner F14. Other contributors may investigate actor, door and graphics integration points read-only, and prepare isolated test fixtures after agreeing ownership.
-3. **After F03:** session owner F04 and avatar/graphics owner F05 in parallel. After F04, actor F06 and room F07 can run concurrently. These should not edit the shared serial implementation.
-4. **After the relevant APIs land:** combat F08 and progression F09 run in parallel. Event F10 builds on the shared world APIs, then boss F11 and persistence F12 can run in parallel.
-5. **Final:** F13 consumes the stable interfaces, F14 verifies the complete integrated build, and F15 is the maintainer's release integration. Keep a stable branch during QA, not one long-lived branch per subsystem.
+1. Coordinate the room and session work in F07 and F04 with the transport owner. Keep F14 recovery tests independent of gameplay edits.
+2. Agree on shared event identifiers before splitting F09 pickups, F10 gates and F11 boss rewards between contributors.
+3. Verify F12 and F13 recovery together before the F14 full run and F15 release.
 
 ### Suggested module boundaries
 
-The current v4 assembly is concentrated in one file. F02 should propose the smallest safe refactor and interface layout (module/include names are proposals, not existing files). Use one owner for assembly aggregation and build/hook veneers. Transport, session, remote render, actors, combat, rooms, progression, script/encounter adapters, persistence and UI provide explicit interfaces; tests can follow those boundaries. Do not introduce a new public hook or write to a shared/native global without documenting ownership, entry/exit state, memory/IRQ safety and vanilla fallback. Avoid parallel edits to `coop.s` until the integration owner has defined nonoverlapping boundaries.
+`coop_build.py` selects the assembly for each release. Keep v10–v12 route behavior in `route.s` and v13 travel and damage logic in `journey.s` and `encounter.s`. Coordinate shared changes to `coop_v5.s` with the integration owner and consult the [engine contract](docs/engine-contract.md). Do not introduce a new public hook or write to a shared/native global without documenting ownership, entry/exit state, memory/IRQ safety and vanilla fallback. Avoid parallel edits to `coop.s` until the integration owner has defined nonoverlapping boundaries.
 
 ### Contribution workflow
 
 - Claim a ready GitHub issue by assignment if permitted or by comment; state your intended scope, branch, test environment, and expected deliverables. Do not take a ticket already claimed without coordinating.
-- Start from current `main`; use a focused branch like `work/f07-room-transitions`. Rebase or merge upstream regularly. Keep experimental work separate from the stable v4 path.
+- Start from current `main`; use a focused branch like `work/f07-room-transitions`. Rebase or merge upstream regularly. Keep experimental work separate from the v13 baseline.
 - Open a PR referencing the issue; include a summary, affected hooks/memory/ABI, interface changes, test evidence, known limitations and dependencies. Use `Closes #N` only when the entire ticket meets its acceptance criteria.
 - Shared contract changes need owner review before dependent work lands. The integration maintainer resolves shared-file conflicts, runs regression tests, and merges in dependency order. If blocked, comment on the issue with the missing interface or evidence rather than forking another incompatible implementation.
 - Split XL issues into linked implementation subissues after discovery if multiple contributors are available; do not duplicate the parent scope. Use small reviewable PRs, one behavioral change at a time.

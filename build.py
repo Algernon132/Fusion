@@ -6,6 +6,8 @@ import struct
 
 BASE_SHA1 = "ca33f4348c2c05dd330d37b97e2c5a69531dfe87"
 BASE_SIZE = 8 * 1024 * 1024
+DEFAULT_VERSION = 13
+VERSIONS = range(1, DEFAULT_VERSION + 1)
 
 def words(*values):
     return struct.pack("<" + "I" * len(values), *values)
@@ -19,7 +21,7 @@ def patch_records(version):
     ]
     if version == 1:
         return records
-    if version not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
+    if version not in VERSIONS:
         raise ValueError("Unknown release")
     # Intro dispatcher hook. Check Start and select the normal final state.
     intro = bytes.fromhex("""
@@ -47,7 +49,7 @@ def patch_records(version):
         (0x79ED40, beams),
     ]
 
-    if version in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
+    if version >= 3:
         # Charge only. Preserve normal Wide Beam unlock.
         records[1] = (0x28D2B6, bytes([1]))
         index = next(i for i, (a, _) in enumerate(records) if a == 0x79ED40)
@@ -91,7 +93,8 @@ def apply_records(base, records):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path, help="Clean local US ROM")
-    parser.add_argument("--version", choices=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13), type=int, default=4)
+    parser.add_argument("--version", choices=VERSIONS, type=int, default=DEFAULT_VERSION,
+                        help="Release to build (default %(default)s)")
     parser.add_argument("--out", type=Path, default=Path("dist"))
     args = parser.parse_args()
     records = patch_records(args.version)
