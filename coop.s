@@ -346,6 +346,11 @@ exit_during_ko:
     beq early_poll
     b early_done
 exit_link_now:
+.if V16
+    ldr ip,=0x087a1010
+    mov lr,pc
+    bx ip
+.endif
 .else
     bne early_poll
 .endif
