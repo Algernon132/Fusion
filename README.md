@@ -21,6 +21,22 @@ The default release is v4. Outputs are `dist/Fusion-Overdrive-v4.gba` and `dist/
 
 ## Release history
 
+### v13 – Quarantine Bay and optional Arachnus practice
+
+Build with `python build.py "<clean ROM>" --version 13`. Both sides must run v13. From EXIT, press Right and choose LINK MODE on each console. Start + Select exits during gameplay.
+
+1. Player 1 leads left from the ship. Walk right up to the hatch and hold toward it. The lead player now has to get 19 pixels closer at the ship and 36 pixels closer at the upper shaft exit. The partner still follows from anywhere.
+2. At the first shaft, take the upper left exit (Select + Up shortcut). Continue left to the Navigation Room. Advance with A on both systems.
+3. Leave left into the west shaft. Take its upper left exit (Select + Up), then the lower left-facing exit in the next room (Select + Down) into Quarantine Bay. Jump over the crates. Either player can damage the Hornoad.
+4. To backtrack, exit right. The access room's Select + Up and the west shaft's Select + Down lead back toward Navigation. The normal route currently ends at Quarantine Bay.
+5. For a separate boss preview, Player 1 can hold L + Select + Up in Quarantine Bay. Both players start in the Arachnus chamber with missiles enabled and energy restored to their current maximum. Use R + B for missiles. This jumps over the intervening missions and starts a one-way practice encounter. Exit Link Mode on both systems to start over.
+
+Only the Quarantine Bay Hornoad and Arachnus share damage. Each side tracks damage from its own native hits and repeats an absolute contribution. Peer totals only increase within an encounter. Native actor slot 2 is checked against the expected room and ID. Host position corrections reduce drift, but AI decisions, attack phases, contact damage, X movement and pickups still run locally. Boss victory, Morph Ball progression, further missions and campaign saving are unverified or incomplete.
+
+The v13 wire format uses four route bits plus a two-bit action and complement. Encounter updates use the 0x4 prefix with a parity bit, encounter bit, two-bit field and eight-bit value. IWRAM 0x03006680–0x03006693 stores the actor, previous health, two totals and send phase. Projectile X resolution is four pixels to cover the wider arena.
+
+Run `python -m unittest discover -s tests` and `sh tests/run_linked_v6.sh 13`. The linked script uses the shortcuts, checks a guest-only Hornoad defeat and shared boss health, then exits and compares private saves. No full boss clear or hardware test is implied.
+
 ### v12 – First Navigation Room
 
 Build with `python build.py "<clean ROM>" --version 12`. Use v12 on both consoles. From EXIT press Right and choose LINK MODE. The original starting equipment and intro skip carry over from v11.

@@ -36,7 +36,7 @@ class Endpoint:
         self.role = role
         self.u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         for address, size in (
-            (0x0879F000, 0x4000),
+            (0x0879F000, 0xA000),
             (0x02000000, 0x40000),
             (0x03000000, 0x8000),
             (IO, 0x1000),

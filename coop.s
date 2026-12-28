@@ -325,13 +325,30 @@ early_tick:
     beq early_done
     ldr r0, =0x03000be0
     ldrh r0,[r0]
+.if V13
+    cmp r0,#5
+    beq exit_during_ko
+.endif
     cmp r0,#2
     bne early_done
+.if V13
+exit_during_ko:
+.endif
     ldr r0, =0x030011e8
     ldrh r0,[r0]
     and r0,r0,#12
     cmp r0,#12
+.if V13
+    beq exit_link_now
+    ldr r0,=0x03000be0
+    ldrh r0,[r0]
+    cmp r0,#2
+    beq early_poll
+    b early_done
+exit_link_now:
+.else
     bne early_poll
+.endif
     ldr r0, =0x03006000
     mov r1,#0
     str r1,[r0]
