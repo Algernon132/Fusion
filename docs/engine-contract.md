@@ -193,3 +193,18 @@ sh tests/run_linked_v4.sh
 Compare digests with the F01 guide. Record changed ranges, evidence and
 remaining assumptions on #2 before any shared interface change. Keep
 game inputs, logs, captures, saves and binaries local.
+
+## v15 addendum — Link Mode state
+
+The preceding audit describes v4. These additional live ranges are relative to 0x03006000, with exclusive ends. They document current usage within the reserved window. They do not establish that adjacent bytes are free.
+
+| Offset | Owner | Contents and lifetime |
+|---|---|---|
+| 0C0–0E4 | Session and campaign dispatcher | Boot state, peer report and age, scheduling, room agreement, pending destination, delay, arrival grace and role |
+| 0E4–0E8 | campaign.s | Navigation route in the low byte and local reader stage above it. Re-arm on the return from the bay. |
+| 0E8–0EC | campaign.s | Session marker set at the Data Room event threshold. Distinguishes campaign room 38 from practice. |
+| 0480–0580 | combat.s | Local projectile records |
+| 0580–0680 | combat.s | Received projectile records |
+| 0680–0694 | encounter.s and campaign.s | Five words for actor, previous HP, local damage, peer damage and transmit turn. Survive serial timeout and clear on room transfer. |
+
+For v16, document field width, writer, reset conditions and lifetime before assigning new storage. Check overlaps against the historical render backups and session clears. The proposed session generation, epoch and transaction fields have no assigned address yet. See [co-op architecture](coop-architecture.md).
