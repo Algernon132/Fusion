@@ -8,7 +8,7 @@ The v15 builder merged in [PR #35](https://github.com/Algernon132/Fusion/pull/35
 
 The linked mGBA run covered the ship, both Navigation briefings, the Quarantine Bay encounter and a Habitation lift round trip. Walking left immediately after the return briefing stalled in native room 16 at event 3, including when firing. The right exit worked. Check the intended event order before changing the threshold. Graph reachability alone cannot establish that a hatch opens, a landing is safe or an ability is granted.
 
-The v16 guest echoes an exit choice before completing its native load. There is no proof of arrival yet. See the [contributor handoff](link-bursts.md#contributor-handoff) for the measured behavior and code locations.
+The v16 follow-up checks that each side ran RoomReset and reached the selected route on the same numbered visit. It still lacks entrance validation and an explicit joint commit. See the [contributor handoff](link-bursts.md#contributor-handoff) for the measured behavior and code locations.
 
 The following sections describe proposed changes. The [roadmap](../ROADMAP.md) tracks their order.
 
@@ -30,7 +30,7 @@ Give each session a generation and each committed visit a room epoch. Returning 
 
 ## v16 door handshake
 
-Today the host announces the destination and counts down 12 ticks under link freshness checks. That delay cannot confirm the guest loaded. The proposed sequence uses one active crossing per session.
+The host retains a 12-tick minimum announcement interval and waits for a matching guest token. Each endpoint masks held and newly pressed controls while waiting for matching arrivals. Native simulation continues. A watchdog can exit the waiting endpoint independently. The following stronger transaction is still proposed.
 
 | Phase | Required behavior |
 |---|---|

@@ -258,6 +258,11 @@ room_reset:
     beq room_reset_done
     ldr r1, =0x03001244
 .if V10
+.if V16
+    ldr r2,=0x030066dc
+    mov r0,#1
+    str r0,[r2]
+.endif
     ; RoomReset runs for every door. Apply the ship spawn once.
     ldr r2,=0x030060c0
     ldr r0,[r2]
@@ -377,6 +382,10 @@ early_poll:
     bl link_poll
 .if V10
     call 0x087a100c
+.if V16
+    cmp r0,#1
+    beq exit_link_now
+.endif
 .endif
 early_done:
     ldmfd sp!, {r4,lr}
