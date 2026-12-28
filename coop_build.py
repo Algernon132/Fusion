@@ -119,6 +119,29 @@ def _v5_base_source(source):
     source = source.replace(remote_state, remote_state + "\n    bl smooth_remote", 1)
     source += """
 smooth_remote:
+.if DESKTOP
+    ; Renderer-only override. Never alter the serial decoder's live slots.
+    add r10,r4,#0x6f0
+    ldr r0,[r10,#8]
+    cmp r0,#0
+    beq desktop_linked
+    ldr r1,[r4,#0x6d4]
+    cmp r1,#0
+    bne desktop_linked
+    ldr r1,[r4,#0x6d0]
+    ldrh r2,[r10,#6]
+    cmp r1,r2
+    bne desktop_linked
+    ldrh r6,[r10]
+    ldrh r7,[r10,#2]
+    ldrh r8,[r10,#4]
+    str r0,[r10,#12]
+    mov r0,#0
+    str r0,[r10,#8]
+    str r0,[r4,#0x58]
+    bx lr
+desktop_linked:
+.endif
     mov r0,r6,lsl #20
     mov r0,r0,lsr #20
 .if V10
@@ -184,7 +207,7 @@ smooth_remote_store:
     return source
 
 
-def assemble(version=4, rom=None):
+def assemble(version=4, rom=None, *, desktop=False):
     if version not in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
         raise ValueError("Unknown cooperative runtime")
     source=Path(__file__).with_name("coop.s").read_text()
@@ -192,7 +215,7 @@ def assemble(version=4, rom=None):
         source = _v5_base_source(source)
     if version == 6:
         source += "\n" + Path(__file__).with_name("badge.s").read_text()
-    flags = f".equ V16,{int(version == 16)}\n.equ V14,{int(version == 14)}\n.equ V14_BASE,{int(version >= 14)}\n.equ V13,{int(version >= 13)}\n.equ V12,{int(version >= 12)}\n.equ V11,{int(version >= 11)}\n.equ V10,{int(version >= 10)}\n.equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n.equ V15,{int(version >= 15)}\n"
+    flags = f".equ DESKTOP,{int(desktop)}\n.equ V16,{int(version == 16)}\n.equ V14,{int(version == 14)}\n.equ V14_BASE,{int(version >= 14)}\n.equ V13,{int(version >= 13)}\n.equ V12,{int(version >= 12)}\n.equ V11,{int(version >= 11)}\n.equ V10,{int(version >= 10)}\n.equ V9,{int(version == 9)}\n.equ V8,{int(version >= 8)}\n.equ V7,{int(version >= 7)}\n.equ V6,{int(version >= 6)}\n.equ V15,{int(version >= 15)}\n"
     source=flags+"\n".join(line.split(";")[0] for line in source.splitlines())
     source=re.sub(r"(?m)^\s*call (0x[0-9a-fA-F]+)\s*$",r"    ldr ip, =\1\n    mov lr, pc\n    bx ip",source)
     poll_labels = ", link_poll, link_prepare" if version >= 5 else ", link_poll"

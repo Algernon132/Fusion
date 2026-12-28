@@ -618,6 +618,30 @@ draw_hook:
     ldr r4,=0x03006000
     mov r0,#0
     str r0,[r4,#48]
+.if DESKTOP
+    ; Snapshot local data before the temporary peer swap. Publish sequence last.
+    add r1,r4,#0x6e0
+    ldr r2,=0x03001244
+    ldrh r3,[r2,#0x16]
+    strh r3,[r1]
+    ldrh r3,[r2,#0x18]
+    strh r3,[r1,#2]
+    ldrb r3,[r2,#1]
+    strb r3,[r1,#4]
+    ldrb r3,[r2,#0x22]
+    strb r3,[r1,#5]
+    ldrb r3,[r2,#7]
+    strb r3,[r1,#6]
+    ldrb r3,[r2,#8]
+    strb r3,[r1,#7]
+    ldrh r3,[r2,#0x12]
+    strh r3,[r1,#8]
+    ldr r3,[r4,#0x6d0]
+    strh r3,[r1,#10]
+    ldr r3,[r1,#12]
+    add r3,r3,#1
+    str r3,[r1,#12]
+.endif
 .if V10
     ldr r1,[r4,#0xd0]
     cmp r1,#0

@@ -9,6 +9,7 @@
 #include "session.h"
 
 static const wchar_t title[] = L"Fusion Overdrive  /  Local Co-op";
+static bool direct = true, stacked, fullscreen;
 static bool paused, muted, focused, done, pad[2];
 static HFONT font;
 static HWAVEOUT output;
@@ -78,13 +79,30 @@ static unsigned controls(int i) {
     return keys;
 }
 
+static void toggleFull(HWND window) {
+    static WINDOWPLACEMENT place = {.length = sizeof(WINDOWPLACEMENT)};
+    if (!fullscreen) {
+        MONITORINFO info = {.cbSize = sizeof(MONITORINFO)};
+        if (!GetWindowPlacement(window, &place) ||
+            !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info)) return;
+        RECT m = info.rcMonitor;
+        SetWindowLongW(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        SetWindowPos(window, HWND_TOP, m.left, m.top, m.right-m.left, m.bottom-m.top, SWP_FRAMECHANGED);
+    } else {
+        SetWindowLongW(window, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+        SetWindowPlacement(window, &place);
+        SetWindowPos(window, NULL, 0,0,0,0, SWP_FRAMECHANGED | SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER);
+    }
+    fullscreen = !fullscreen;
+}
+
 static void paint(HWND window) {
     PAINTSTRUCT ps;
     HDC front = BeginPaint(window, &ps);
     RECT r;
     GetClientRect(window, &r);
     int w = r.right, h = r.bottom;
-    if (w < 50 || h < 90) { EndPaint(window, &ps); return; }
+    if (w < 50 || h < 160) { EndPaint(window, &ps); return; }
     HDC dc = CreateCompatibleDC(front);
     HBITMAP buffer = CreateCompatibleBitmap(front, w, h);
     HGDIOBJ old = SelectObject(dc, buffer);
@@ -92,12 +110,14 @@ static void paint(HWND window) {
     SetBkMode(dc, TRANSPARENT);
     SetDCBrushColor(dc, RGB(10,17,30));
     FillRect(dc, &r, GetStockObject(DC_BRUSH));
-    int width = min((w-12)/2, (h-74)*3/2);
-    int height = width*2/3, top = (h-height)/2;
+    int width = stacked ? min(w, (h-116)*3/4) : min((w-12)/2, (h-74)*3/2);
+    int height = width*2/3, bottom = 0;
     BITMAPINFO info = {.bmiHeader = {sizeof(BITMAPINFOHEADER), WIDTH, -HEIGHT, 1, 32, BI_RGB}};
     static uint32_t pixels[WIDTH*HEIGHT];
     for (int i = 0; i < 2; ++i) {
-        int x = i ? w/2 + 6 : w/2 - width - 6;
+        int x = stacked ? (w-width)/2 : (i ? w/2 + 6 : w/2 - width - 6);
+        int top = stacked ? (h-2*height-42)/2 + i*(height+42) : (h-height)/2;
+        bottom = top + height;
         for (int j = 0; j < WIDTH*HEIGHT; ++j) {
             uint32_t c = video[i][j];
             pixels[j] = (c & 0xff00) | ((c >> 16) & 255) | ((c & 255) << 16);
@@ -112,10 +132,10 @@ static void paint(HWND window) {
     }
     SetTextColor(dc, RGB(212,225,241));
     wchar_t status[130];
-    swprintf(status, 130, L"%ls     |     F1  Controls       P  Pause       M  %ls       Esc  Quit",
-             paused || !focused ? L"Paused" : paired() ? L"Linked" : L"Link Mode",
+    swprintf(status, 130, L"%ls     |     F1 Help    F2 Poses    F3 Layout    F11 Full    P Pause    M %ls",
+             paused || !focused ? L"Paused" : paired() ? (direct ? L"Direct" : L"Cable") : L"Link Mode",
              muted ? L"Unmute" : output ? L"Mute" : L"No audio");
-    RECT footer = {0,top+height,w,h};
+    RECT footer = {0,bottom,w,h};
     DrawTextW(dc, status, -1, &footer, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     BitBlt(front, 0, 0, w, h, dc, 0, 0, SRCCOPY);
     SelectObject(dc, old);
@@ -139,6 +159,9 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_KEYDOWN:
         if (lp & (1L << 30)) return 0;
         if (wp == VK_ESCAPE) { DestroyWindow(window); return 0; }
+        if (wp == VK_F2) { direct = !direct; setDirect(direct); }
+        if (wp == VK_F3) stacked = !stacked;
+        if (wp == VK_F11) toggleFull(window);
         if (wp == 'P') paused = !paused;
         if (wp == 'M') muted = !muted;
         if (wp == VK_F1)
@@ -148,6 +171,7 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 L"LB / RB shoulders   |   Back / Start\n\n"
                 L"P1   WASD   |   K jump   |   J fire   |   Q / E shoulders\nU Select   |   I Start\n\n"
                 L"P2   Arrows + number pad (Num Lock on)\n2 jump   |   1 fire   |   4 / 6 shoulders   |   7 Select   |   8 Start\n\n"
+                L"F2 direct / cable poses   |   F3 screen layout   |   F11 fullscreen\n"
                 L"Host leads through doors. P pauses both. M toggles host sound.",
                 title, MB_OK);
         InvalidateRect(window, NULL, FALSE);

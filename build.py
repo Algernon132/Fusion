@@ -12,7 +12,9 @@ VERSIONS = range(1, 17)
 def words(*values):
     return struct.pack("<" + "I" * len(values), *values)
 
-def patch_records(version, rom=None):
+def patch_records(version, rom=None, *, desktop=False):
+    if desktop and version != 16:
+        raise ValueError("Desktop poses require v16")
     # Offsets are relative to the ROM file, not the GBA memory map.
     records = [
         (0x28D2AC, struct.pack("<4H", 199, 199, 30, 30)),
@@ -41,7 +43,7 @@ def patch_records(version, rom=None):
     if version >= 11:
         # Retain Start-to-skip without changing story progression or stats.
         from coop_build import assemble, validate_v5_layout
-        records = intro_records + assemble(version, rom=rom)
+        records = intro_records + assemble(version, rom=rom, desktop=desktop)
         validate_v5_layout(records, BASE_SIZE, vanilla_stats=True)
         return records
     records += intro_records + [

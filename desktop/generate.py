@@ -9,7 +9,7 @@ from build import BASE_SHA1, apply_records, patch_records, verify_base
 def header(path):
     rom = path.read_bytes()
     verify_base(rom)
-    records = patch_records(16, rom)
+    records = patch_records(16, rom, desktop=True)
     apply_records(rom, records)  # includes erased-space checks
     yield 'static const unsigned char expected[] = {' + ','.join(map(str, bytes.fromhex(BASE_SHA1))) + '};'
     for i, (_, data) in enumerate(records):

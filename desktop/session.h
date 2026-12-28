@@ -16,3 +16,5 @@ int positionX(int player);
 unsigned sampleRate(void);
 size_t takeAudio(int16_t *samples, size_t frames);
 void endSession(void);
+void setDirect(bool value);
+unsigned poseCount(void);
