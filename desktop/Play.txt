@@ -1,4 +1,4 @@
-FUSION OVERDRIVE  /  Desktop preview 02
+FUSION OVERDRIVE  /  Desktop preview 03
 Windows x64  |  Local two-player  |  v16 Arrival
 
 1. Extract the ZIP. Run Fusion-Overdrive.exe.
@@ -25,9 +25,10 @@ Fire / cancel       X or B              J              Numpad 1
 L / R               LB / RB             Q / E          Numpad 4 / 6
 Select / Start      Back / Start        U / I          Numpad 7 / 8
 
-F1 shows controls. F2 switches between direct and cable partner poses.
+F1 shows controls. F2 switches pose, shot and damage updates.
 F3 switches between side-by-side and stacked views. F11 toggles fullscreen.
-Direct mode is the default. Both modes keep the link for doors and combat.
+Direct is the default. Both modes use desktop arrival checks and a link.
+Cable mode uses the original v16 poses, projectile effects and damage.
 P pauses both screens. M mutes host audio.
 Switching away pauses both games. Esc closes the app.
 Avoid Start + Select together. That exits the underlying Link Mode.

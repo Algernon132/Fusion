@@ -1,5 +1,6 @@
 #include "session.h"
 #include "poses.h"
+#include "world.h"
 #include <mgba-util/sha1.h>
 #include <mgba-util/audio-buffer.h>
 #include <mgba-util/vfs.h>
@@ -10,6 +11,7 @@
 #include "patch.h"
 #include <mgba/core/log.h>
 
+static struct WorldStats world;
 static struct PoseStats stats;
 static bool direct = true;
 void setDirect(bool value) { direct = value; }
@@ -90,7 +92,11 @@ static unsigned menu(int i) {
 bool advanceSession(unsigned p1, unsigned p2) {
     static bool boot = true;
     if (boot && paired()) boot = false;
-    if (!boot) syncPoses(cores, &stats, direct && paired());
+    if (!boot) {
+        bool enabled = direct && paired();
+        syncWorld(cores, &world, enabled);
+        syncPoses(cores, &stats, enabled);
+    }
     cores[0]->setKeys(cores[0], boot ? menu(0) : p1);
     cores[1]->setKeys(cores[1], boot ? menu(1) : p2);
     // A peer already over the boundary may need to release a sleeping core.

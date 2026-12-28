@@ -611,6 +611,24 @@ combat_scan_next:
     bne combat_scan_loop
 
     add r5,r4,#0x580
+.if DESKTOP
+    ; A complete render-only batch replaces all predictions, including clears.
+    ldr r0,[r4,#0x698]
+    cmp r0,#0
+    beq desktop_fx_ready
+    ; Discard superseded predictions so switching back cannot revive an old shot.
+    mov r6,#16
+    mov r0,#0
+desktop_drop_prediction:
+    strb r0,[r5,#12]
+    add r5,r5,#16
+    subs r6,r6,#1
+    bne desktop_drop_prediction
+    add r5,r4,#0x700
+    mov r0,#0
+    str r0,[r4,#0x698]
+desktop_fx_ready:
+.endif
     mov r6,#16
 combat_fx_loop:
     ldrb r0,[r5,#12]

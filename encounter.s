@@ -29,6 +29,25 @@ encounter_tick:
     str r8,[r5]
     str r9,[r5,#4]
 enemy_check:
+.if DESKTOP
+    ; Same monotonic merge as enemy_receive. A repeated cable total is harmless.
+    ldr r0,[r4,#0x69c]
+    mov r2,r0,lsr #16
+    ldr r3,[r4,#0x6d0]
+    cmp r2,r3
+    bne desktop_damage_done
+    mov r2,r0,lsr #8
+    and r2,r2,#255
+    cmp r2,r8
+    bne desktop_damage_done
+    and r0,r0,#255
+    cmp r0,r9
+    bhi desktop_damage_done
+    ldr r2,[r5,#12]
+    cmp r0,r2
+    strhi r0,[r5,#12]
+desktop_damage_done:
+.endif
     ldr r2,[r5,#4]
     cmp r2,#0
     beq enemy_done

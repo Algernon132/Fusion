@@ -132,7 +132,7 @@ static void paint(HWND window) {
     }
     SetTextColor(dc, RGB(212,225,241));
     wchar_t status[130];
-    swprintf(status, 130, L"%ls     |     F1 Help    F2 Poses    F3 Layout    F11 Full    P Pause    M %ls",
+    swprintf(status, 130, L"%ls     |     F1 Help    F2 Sync    F3 Layout    F11 Full    P Pause    M %ls",
              paused || !focused ? L"Paused" : paired() ? (direct ? L"Direct" : L"Cable") : L"Link Mode",
              muted ? L"Unmute" : output ? L"Mute" : L"No audio");
     RECT footer = {0,bottom,w,h};
@@ -171,7 +171,7 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 L"LB / RB shoulders   |   Back / Start\n\n"
                 L"P1   WASD   |   K jump   |   J fire   |   Q / E shoulders\nU Select   |   I Start\n\n"
                 L"P2   Arrows + number pad (Num Lock on)\n2 jump   |   1 fire   |   4 / 6 shoulders   |   7 Select   |   8 Start\n\n"
-                L"F2 direct / cable poses   |   F3 screen layout   |   F11 fullscreen\n"
+                L"F2 direct / cable sync   |   F3 screen layout   |   F11 fullscreen\n"
                 L"Host leads through doors. P pauses both. M toggles host sound.",
                 title, MB_OK);
         InvalidateRect(window, NULL, FALSE);

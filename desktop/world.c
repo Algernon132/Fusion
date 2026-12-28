@@ -1,0 +1,84 @@
+#include "world.h"
+#include <mgba/core/core.h>
+
+enum {
+    BASE = 0x03006000, LOCAL = BASE + 0x480, ACTOR = BASE + 0x680,
+    DOOR = BASE + 0x694, BATCH = BASE + 0x698, DAMAGE = BASE + 0x69c,
+    TOKEN = BASE + 0x6d0, WAITING = BASE + 0x6d4, RESET_SEEN = BASE + 0x6dc,
+    EFFECTS = BASE + 0x700, LOCATION = 0x0300002c
+};
+
+// Selection can cross the cable while the two games are in different rooms.
+// Only the desktop coordinator may grant arrival, from a paired observation.
+// Retain approval if one side consumes it one gameplay tick before the other.
+static void doors(struct mCore *c[2], struct WorldStats *stats, uint16_t a, uint16_t b, bool same) {
+    bool approve = same && (a & 32) && a == b &&
+        c[0]->busRead32(c[0], RESET_SEEN) && c[1]->busRead32(c[1], RESET_SEEN);
+    if (approve && stats->lastApproval != a) {
+        ++stats->approvals;
+        stats->lastApproval = a;
+    }
+    c[0]->busWrite32(c[0], DOOR, approve ? b : b & ~32u);
+    c[1]->busWrite32(c[1], DOOR, approve ? a : a & ~32u);
+}
+
+static unsigned effects(struct mCore *from, struct mCore *to) {
+    unsigned live = 0;
+    for (unsigned slot = 0; slot < 16; ++slot) {
+        uint32_t src = LOCAL + 16*slot, dst = EFFECTS + 16*slot;
+        unsigned kind = from->busRead8(from, src + 4);
+        unsigned dir = from->busRead8(from, src + 5);
+        unsigned x = from->busRead16(from, src), y = from->busRead16(from, src + 2);
+        if (!kind || kind > 4 || dir > 7 || x >= 4096 || y >= 0xb00) {
+            to->busWrite32(to, dst + 12, 0);
+            continue;
+        }
+        // Velocity affects the decorative trail only. The next batch replaces
+        // coordinates rather than extrapolating a hit in the receiving game.
+        int speed = kind == 4 ? 0 : kind == 3 ? 15 : 24;
+        int dx = dir >= 6 ? 0 : dir >= 2 ? speed - speed/4 : speed;
+        int dy = dir < 2 ? 0 : dir < 4 ? -dx : dir < 6 ? dx : dir == 6 ? -speed : speed;
+        if (dir & 1) dx = -dx;
+        unsigned age = from->busRead8(from, src + 9);
+        to->busWrite32(to, dst, x);
+        to->busWrite32(to, dst + 4, y);
+        to->busWrite32(to, dst + 8, (uint16_t)dx | ((uint32_t)(uint16_t)dy << 16));
+        to->busWrite32(to, dst + 12, (1 + (age & 7)) | (kind << 8) | (dir << 16));
+        ++live;
+    }
+    to->busWrite32(to, BATCH, 1);
+    return live;
+}
+
+void syncWorld(struct mCore *c[2], struct WorldStats *stats, bool direct) {
+    bool active = true;
+    for (int i = 0; i < 2; ++i) {
+        if (c[i]->busRead32(c[i], BASE) != 0x434f4f50) {
+            active = false;
+            continue;
+        }
+        c[i]->busWrite32(c[i], DOOR, 0);
+        c[i]->busWrite32(c[i], BATCH, 0);
+        c[i]->busWrite32(c[i], DAMAGE, 0);
+    }
+    if (!active) return;
+    uint16_t a = c[0]->busRead16(c[0], TOKEN), b = c[1]->busRead16(c[1], TOKEN);
+    unsigned location = c[0]->busRead16(c[0], LOCATION);
+    bool same = location == c[1]->busRead16(c[1], LOCATION);
+    doors(c, stats, a, b, same);
+    if (!direct || !same || a != b || (a && !(a & 32))) return;
+    for (int i = 0; i < 2; ++i)
+        if (c[i]->busRead32(c[i], WAITING) || !c[i]->busRead32(c[i], BASE + 0xd0) ||
+            c[i]->busRead16(c[i], 0x03000be0) != 2) return;
+    unsigned room = location >> 8;
+    unsigned id = room == 71 ? 118 : room == 38 ? 58 : 0;
+    for (int i = 0; i < 2; ++i) {
+        struct mCore *from = c[i], *to = c[1-i];
+        if (effects(from, to)) ++stats->shotFrames[i];
+        if (!id || from->busRead32(from, ACTOR) != id || to->busRead32(to, ACTOR) != id) continue;
+        unsigned total = from->busRead32(from, ACTOR + 8);
+        if (total <= to->busRead32(to, ACTOR + 12) || total > (id == 118 ? 4u : 150u)) continue;
+        to->busWrite32(to, DAMAGE, ((uint32_t)a << 16) | (id << 8) | total);
+        ++stats->damageUpdates[i];
+    }
+}

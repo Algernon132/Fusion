@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run on Linux. Keep generated ROM-derived code and executables in ignored paths.
 set -euo pipefail
-if [[ $# != 2 || ( $1 != smoke && $1 != windows ) ]]; then
-    echo 'Usage: bash desktop/build.sh smoke|windows /path/to/clean.gba' >&2
+if [[ $# != 2 || ( $1 != smoke && $1 != campaign && $1 != windows ) ]]; then
+    echo 'Usage: bash desktop/build.sh smoke|campaign|windows /path/to/clean.gba' >&2
     exit 2
 fi
 rom=$(realpath "$2")
@@ -21,6 +21,7 @@ src="$out/mgba"
 mkdir -p "$src"
 tar -xzf "$archive" -C "$src" --strip-components=1
 lib="$out/$1"
+if [[ $1 == campaign ]]; then lib="$out/smoke"; fi
 opts=(-DLIBMGBA_ONLY=ON -DM_CORE_GB=OFF -DCMAKE_BUILD_TYPE=Release)
 flags=(-std=c11 -O2 -Wall -DNDEBUG -DBUILD_STATIC -D_GNU_SOURCE -DM_CORE_GBA
        -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD "-I$out" "-I$src/include" "-I$lib/include")
@@ -50,13 +51,19 @@ CMAKE
 fi
 cmake -S "$src" -B "$lib" "${opts[@]}"
 cmake --build "$lib" --target mgba -j4
+if [[ $1 == campaign ]]; then
+    cc "${flags[@]}" -DUSE_PTHREADS desktop/poses.c desktop/world.c desktop/campaign_test.c \
+       "$lib/libmgba.a" -lm -pthread -o "$out/campaign-runner"
+    "$out/campaign-runner" "$rom"
+    exit
+fi
 if [[ $1 == smoke ]]; then
-    cc "${flags[@]}" -DUSE_PTHREADS desktop/session.c desktop/poses.c desktop/smoke.c "$lib/libmgba.a" \
+    cc "${flags[@]}" -DUSE_PTHREADS desktop/session.c desktop/poses.c desktop/world.c desktop/smoke.c "$lib/libmgba.a" \
        -lm -pthread -o "$out/smoke-runner"
     "$out/smoke-runner" "$rom"
     exit
 fi
-"$out/zcc" "${flags[@]}" -D_FILE_OFFSET_BITS=64 desktop/session.c desktop/poses.c desktop/windows.c \
+"$out/zcc" "${flags[@]}" -D_FILE_OFFSET_BITS=64 desktop/session.c desktop/poses.c desktop/world.c desktop/windows.c \
     "$lib/libmgba.a" -lws2_32 -lshlwapi -luser32 -lgdi32 -lcomdlg32 -lwinmm \
     -lxinput9_1_0 -lshell32 -lole32 -Wl,--subsystem,windows -s -o dist/Fusion-Overdrive.exe
 python desktop/package.py "$src"

@@ -12,10 +12,11 @@ Use Python 3.10+, a C toolchain, Make, CMake, curl, sha256sum and tar. For the W
 python -m pip install -r requirements.txt
 python -m pip install ziglang==0.13.0
 bash desktop/build.sh smoke /path/to/clean.gba
+bash desktop/build.sh campaign /path/to/clean.gba
 bash desktop/build.sh windows /path/to/clean.gba
 ```
 
-The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-02.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
+The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-03.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
 
 ## How it works
 
@@ -27,9 +28,9 @@ The first build downloads and verifies the same mGBA source archive as the linke
 
 ## Direct partner rendering (Preview 02)
 
-F2 switches between direct and cable poses during a session. F3 stacks the screens and F11 toggles borderless fullscreen. The direct path forwards full quarter-pixel coordinates and the existing supported pose/frame combinations. Unsupported animations keep the standing fallback.
+F2 switches poses, projectile effects and damage between direct and cable modes during a session. F3 stacks the screens and F11 toggles borderless fullscreen. The direct path forwards full quarter-pixel coordinates and the existing supported pose/frame combinations. Unsupported animations keep the standing fallback.
 
-The desktop-only assembly captures the local player before swapping graphics contexts. Between frames, `poses.c` reads both captures, checks peer freshness, native room, local gameplay state, matching visits and transition guards, then writes one incoming pose per endpoint. The renderer consumes a sequence at most once. Invalid or missing samples fall back to the linked renderer. The existing link still supplies the session, route agreement, combat, projectiles and backup poses.
+The desktop-only assembly captures the local player before swapping graphics contexts. Between frames, `poses.c` reads both captures, checks peer freshness, native room, local gameplay state, matching visits and transition guards, then writes one incoming pose per endpoint. The renderer consumes a sequence at most once. Invalid or missing samples fall back to the linked renderer. The existing link still supplies the session, route requests, enemy position reports and backup combat and pose data.
 
 ### Memory ownership
 
@@ -37,13 +38,24 @@ All addresses below are Link Mode IWRAM on the desktop build only. Menu initiali
 
 | Address | Contents | Writer |
 |---|---|---|
+| 03006694–97 | Peer visit, with arrival bit gated on joint agreement | Desktop coordinator |
+| 03006698–9B | Complete effect batch ready | Coordinator sets, renderer consumes |
+| 0300669C–9F | Visit, actor ID and cumulative peer damage | Desktop coordinator |
 | 030066E0–EF | X/Y, pose, frame, aim, suit flag, facing, visit, publication sequence | ARM draw hook before peer swap |
 | 030066F0–F7 | Packed X, Y, motion and visit, four halfwords | Desktop coordinator |
 | 030066F8–FB | Pending sequence, zero means no override | Coordinator publishes last, renderer clears after read |
 | 030066FC–FF | Last consumed sequence | ARM renderer |
+| 03006700–FF | Sixteen render-only effect records | Coordinator publishes, ARM draws |
 
 The smoke test switches to cable poses and back, checks the direct read counter stops and resumes, looks for tinted partner pixels on both screens and verifies the first corridor arrival. The counter measures renderer reads, including characters subsequently culled offscreen. It does not measure input latency.
 
-Next, compare active projectile slots against the linked copies before assigning a separate desktop projectile buffer. Keep hit detection and damage ownership unchanged until both paths agree.
+## World coordination (Preview 03)
+
+- **Door agreement** runs in both modes. The host still chooses a supported exit using v16. The desktop reads both native location halfwords and reset markers between frames. It withholds the loaded bit until the complete numbered visits and locations match. A temporarily missing marker, a selection by itself or a previous visit cannot satisfy that check. The existing gameplay watchdog remains local. Entrance placement and joint timeout recovery remain open.
+- **Shots** use the existing native primary projectile scan. Each batch replaces all 16 remote effects, including removals. Only the sender runs native collision. The renderer discards superseded cable predictions so they cannot reappear after F2. The test covers Power Beam fire. Missile and bomb visuals still need playtesting.
+- **Damage** takes the higher cumulative contribution for the current actor and visit. Duplicate serial reports therefore do not count twice. This targets Hornoad and Arachnus. Only Hornoad has desktop campaign test coverage. Enemy movement still uses the link.
+- **Campaign test** uses controller inputs shared with the linked harness. On the first crossing it injects an old visit and withholds the guest reset marker for one tick. It then checks eight arrivals through Quarantine Bay, guest-only damage, host Power Beam sprite entries, effect expiry after switching to cable mode, and the second briefing after eleven arrivals. Test-only memory edits are confined to the campaign runner.
+
+Next, move host enemy positions into paired, visit-scoped snapshots and measure the result against the cable path. Keep the ordinary v16 ROM build reproducible.
 
 The desktop preview inherits v16 campaign limits, including host-led transitions, the 31-ID route table and no durable checkpoints. It adds no network service.

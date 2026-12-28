@@ -152,7 +152,11 @@ route_tick:
     bne route_wait
     orr r1,r1,#32
     str r1,[r4,#0x6d0]
+.if DESKTOP
+    ldr r2,[r4,#0x694]
+.else
     ldr r2,[r4,#0x6c8]
+.endif
     cmp r1,r2
     bne route_wait
     str r0,[r4,#0x6d4]
@@ -348,7 +352,11 @@ route_departure_pending:
     ; Keep advertising until the guest commits to the selected exit.
     ldr r0,[r4,#0xd8]
     cmp r0,#1
+.if DESKTOP
+    ldreq r0,[r4,#0x694]
+.else
     ldreq r0,[r4,#0x6c8]
+.endif
     biceq r0,r0,#32
     ldreq r1,[r4,#0x6d0]
     cmpeq r0,r1
@@ -509,7 +517,11 @@ route_go:
     bne visit_host
     ldrb r2,[r11,#1]
     bl visit_next
+.if DESKTOP
+    ldr r1,[r4,#0x694]
+.else
     ldr r1,[r4,#0x6c8]
+.endif
     cmp r1,r0
     bne route_wait
     str r0,[r4,#0x6d0]
