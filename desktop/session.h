@@ -22,3 +22,9 @@ bool markPair(void);
 bool retryPair(bool manual);
 unsigned retryCount(void);
 bool pairKnockedOut(void);
+
+struct PlaytestInfo {
+    unsigned area, room, event, visit;
+    bool morph;
+};
+struct PlaytestInfo playtestInfo(int player);

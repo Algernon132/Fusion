@@ -99,11 +99,20 @@ MIN_EVENT = {(5, 11): 3, (5, 14): 3, (8, 26): 3,
 # The frozen v15/v16 table labels the shaft at 40 as Missile Data.
 # On desktop follow the real Navigation 3 hatch to the terminal in 39.
 DESKTOP_ROOMS = tuple(Room(29, 39, room.name) if room.route == 29 else room
-                      for room in ROOMS) + (Room(74, 74, "Operations lobby, power outage"),)
+                      for room in ROOMS) + (Room(74, 74, "Operations lobby, power outage"),
+                                        Room(32, 24, "Sector elevator lobby"),
+                                        Room(33, 28, "Sector 1 elevator"))
 DESKTOP_SHORTCUTS = {**SHORTCUTS, (15, 16): RIGHT, (31, 29): LEFT,
                      (29, 31): RIGHT, (31, 21): RIGHT, (21, 20): DOWN, (74, 22): RIGHT,
-                     (19, 18): LEFT, (18, 17): LEFT}
-DESKTOP_MIN_EVENT = {**MIN_EVENT, (15, 16): 3, (31, 29): 5, (29, 31): 7, (21, 22): 9, (74, 22): 9}
+                     (19, 18): LEFT, (18, 17): LEFT,
+                     (24, 25): LEFT, (25, 16): LEFT, (17, 16): LEFT,
+                     (16, 15): LEFT, (15, 14): LEFT, (14, 5): LEFT,
+                     (5, 6): LEFT, (6, 7): LEFT, (28, 32): DOWN,
+                     (32, 33): LEFT, (33, 32): RIGHT, (32, 28): UP}
+DESKTOP_MIN_EVENT = {**MIN_EVENT, (15, 16): 3, (31, 29): 5, (29, 31): 7, (21, 22): 9, (74, 22): 9,
+                     (24, 25): 10, (25, 16): 10, (17, 16): 11,
+                     (16, 15): 11, (15, 14): 11, (14, 5): 11,
+                     (8, 26): 11, (28, 32): 11}
 
 
 def native_room_table(*, desktop=False):
@@ -155,13 +164,13 @@ def connections(doors, *, desktop=False, catalog=None):
         else:
             link = catalog[DoorID(0, index)]
             if link.destination.area != 0:
-                continue  # No native sector spawn policy yet.
+                continue  # Handled separately by sector_edges.
             other = link.destination_room
         if other not in rooms:
             continue
         pair = rooms[room], rooms[other]
-        if desktop and pair == (8, 26):
-            continue  # Unsupported west branch ends in a vertical shaft.
+        if desktop and pair in ((24, 23), (25, 24), (16, 25)):
+            continue  # One-way arena until native cleared-room replay is supported.
         if pair in seen:
             raise ValueError(f"Multiple doors need a selector for {pair}")
         seen.add(pair)
@@ -197,10 +206,47 @@ def campaign_edges(doors, *, desktop=False, catalog=None):
         yield replace(record, destination=target, min_event=event)
 
 
+# Only reviewed native links enter the runtime. A room number is local to
+# its area. Door zero is the Sector 1 elevator, not an absent connection.
+SECTOR_ROUTES = {(1, 41): 80, (1, 2): 81, (1, 1): 82, (1, 11): 83, (1, 0): 84}
+SECTOR_LINKS = {
+    (0, 67): (33, 80, DOWN), (1, 0): (80, 33, UP),
+    (1, 86): (80, 81, RIGHT), (1, 87): (81, 80, LEFT),
+    (1, 6): (81, 82, RIGHT), (1, 5): (82, 81, LEFT),
+    (1, 4): (82, 83, RIGHT), (1, 90): (83, 82, LEFT),
+    (1, 78): (83, 84, RIGHT), (1, 2): (84, 83, LEFT),
+}
+
+
+def sector_edges(catalog):
+    main = native_room_table(desktop=True)
+    routes = {(0, room): route for room, route in enumerate(main) if route}
+    if set(SECTOR_ROUTES.values()) & set(main) or len(set(SECTOR_ROUTES.values())) != len(SECTOR_ROUTES):
+        raise ValueError("Duplicate area route")
+    routes.update(SECTOR_ROUTES)
+    for key, (source, destination, direction) in SECTOR_LINKS.items():
+        link = catalog[DoorID(*key)]
+        if (routes.get((key[0], link.room)) != source or
+                routes.get((link.destination.area, link.destination_room)) != destination):
+            raise ValueError(f"Unexpected sector link {key}")
+        x, right, top, bottom = link.bounds
+        crossing = key[0] != link.destination.area
+        if crossing != (link.kind == 0x51):
+            raise ValueError(f"Unexpected elevator type {key}")
+        minimum = 13 if crossing or (source, destination) == (80, 81) else 14
+        yield edge(source, destination, direction, x, bottom, min_event=minimum, shortcut=True)
+        if x == right:
+            lo, hi = (x, x+1) if direction == LEFT else (x-2, x)
+            yield edge(source, destination, direction, lo, top, x_end=hi, y_end=bottom+1,
+                       door_x=x, door_y=bottom, min_event=minimum)
+
+
 def assembly(rom, *, desktop=False):
     if desktop:
         areas = read_areas(rom)
-        records = list(campaign_edges(areas[0], desktop=True, catalog=index_doors(areas)))
+        catalog = index_doors(areas)
+        records = list(campaign_edges(areas[0], desktop=True, catalog=catalog))
+        records.extend(sector_edges(catalog))
     else:
         records = list(campaign_edges(read_doors(rom)))
     # Practice deliberately enters via the antechamber's real boss door.
@@ -221,4 +267,10 @@ def assembly(rom, *, desktop=False):
         if not all(0 <= n <= 255 for n in fields):
             raise ValueError("Door record out of range")
         lines.append(".byte " + ", ".join(map(str, fields)))
-    return "\n" + "\n".join(lines + [".byte 255, 255", ".ltorg", ""])
+    lines.append(".byte 255, 255")
+    if desktop:
+        lines.extend([".align 4", "area_rooms:"])
+        for (area, room), route in SECTOR_ROUTES.items():
+            lines.append(f".byte {area},{room},{route}")
+        lines.append(".byte 255,255,0")
+    return "\n" + "\n".join(lines + [".ltorg", ""])

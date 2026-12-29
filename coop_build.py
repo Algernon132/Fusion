@@ -105,6 +105,10 @@ def _v5_base_source(source):
         render_gate,
         render_gate + "\n"
         "    ldr r1,[r4,#0x40]\n"
+        ".if DESKTOP\n"
+        "    cmp r1,#0\n"
+        "    ldreq r1,[r4,#0x6f8]\n"
+        ".endif\n"
         "    cmp r1,#0\n"
         "    beq draw_poll",
         1,
@@ -138,6 +142,8 @@ smooth_remote:
     ldrh r7,[r10,#2]
     ldrh r8,[r10,#4]
     str r0,[r10,#12]
+    bic r1,r6,#0xf000
+    str r1,[r4,#0x50]
     mov r0,#0
     str r0,[r10,#8]
     str r0,[r4,#0x58]

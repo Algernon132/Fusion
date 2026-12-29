@@ -4,9 +4,9 @@
 
 This branch embeds two mGBA 0.11.0 cores in a single process. The Windows x64 frontend runs without Python or a separate emulator. It takes the original US ROM at launch. The normal GBA build and default version are unchanged.
 
-## Preview 05 · Primary campaign build
+## Preview 06 · Primary campaign build
 
-The tested route starts at the ship, reaches Missile Data, follows the power outage and reaches the first Core-X after Arachnus. The two games share damage against Arachnus. Core-X combat, Morph Ball collection and the next exit are still unverified. See [Play.txt](Play.txt) for the remaining Select shortcuts.
+In Direct mode the campaign now runs from the ship through Arachnus, the shared Core-X and Morph Ball reward to the opening of Sector 1. Stop at area 1, room 0, event 14. The elevator works in both directions. [Play.txt](Play.txt) lists temporary shortcuts, some of which bypass scenes. F4 shows each player's area, room, story event, visit and Morph Ball flag. Cable comparison mode lacks the shared shell and pickup relay.
 
 ### Recovery
 
@@ -18,12 +18,12 @@ A point requires matching area, room, story event, completed visit (or initial s
 
 Run `python campaign_catalog.py clean.gba` for coverage or add `--json` for a local geometry export. Keep ROM-derived exports out of source control. The desktop build validates 890 directed doors in 381 rooms with exits, including 34 cross-area records. Each door is identified by area and local index. Cross-area links require a unique reciprocal record, including links to index zero. Treat this as base geometry. Native story events can redirect those exits.
 
-The current runtime enables only selected Main Deck rooms. To expand it, add reviewed exits and spawn rules to `campaign_route.py`, describe event-dependent targets in `DESKTOP_REDIRECTS`, then verify actual arrival on both sides. For example, the same Navigation door goes to lobby 13 before event 9 and lobby 74 afterwards. The full desktop route field supports 1–254, reserving 0 and 255. Before enabling sector crossings, select tables by area and validate the expected destination area as well as local route. Keep cross-area entries out of the active graph until their native load paths have been tested.
+Main Deck uses its original room table. Other areas use (area, room) pairs in the generated lookup. Sector 1 room 0 and the ship have distinct route tokens. Add reviewed routes and door keys in `campaign_route.py`. The generator checks both endpoints against the native catalog. Use `DESKTOP_REDIRECTS` for event changes such as lobby 13 becoming 74. Only use the elevator loader for type 0x51, since the ordinary loader ignores it. The two lift landings need side platforms. Check both directions and idle there before extending the route.
 
 ### Next milestones
 
-1. Track Core-X separately from Arachnus, then verify an idempotent Morph Ball reward and exit for both players.
-2. Add area-aware dispatch and test the first elevator in both directions with different story states.
+1. Cover the first atmospheric stabilizer and its persistent room change before expanding the other four.
+2. Replace shortcuts with native triggers and restore skipped scenes. Check backtracking after event changes.
 3. Introduce versioned campaign saves with inventory and event reconciliation. Keep emulator checkpoints local to their running session.
 
 ## Build from Linux
@@ -38,7 +38,7 @@ bash desktop/build.sh campaign /path/to/clean.gba
 bash desktop/build.sh windows /path/to/clean.gba
 ```
 
-The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-05.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
+The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-06.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
 
 ## How it works
 
@@ -60,7 +60,7 @@ All addresses below are Link Mode IWRAM on the desktop build only. Menu initiali
 
 | Address | Contents | Writer |
 |---|---|---|
-| 030060EC–EF | Route report, bit 31 direct, bit 30 valid source, bit 29 single-use heartbeat, low byte request or readiness | Desktop coordinator |
+| 030060EC–EF | Route report, bit 31 direct, bit 30 valid source, bit 29 single-use heartbeat, bit 28 same-visit direct effects, low byte request or readiness | Desktop coordinator |
 | 030060F0–F3 | Host actor X/Y, two halfwords | Desktop coordinator |
 | 030060F4–F7 | Actor ID and visit, cleared before publishing each frame | Desktop coordinator |
 | 030060F8–FF | Counts of applied guest positions and accepted direct requests | ARM guest |
@@ -89,12 +89,18 @@ The original link still establishes the session. In both modes the coordinator f
 
 The guest applies both host coordinates together for an active slot 2 Hornoad or Arachnus in the same visit. Native AI, animation and collision still run on each side. In the scripted Hornoad approach, frames 3100 through 3400, the mean Euclidean separation fell from 4.19 to 0.21 pixels versus Preview 03 with the same inputs. This measures sprite coordinates, not latency or AI agreement.
 
-The desktop graph follows Navigation 3 to room 39. The frozen GBA graph names shaft 40 as the terminal. The unsupported west branch is disabled on desktop. Room 74 replaces lobby 13 after the outage. Preview 05 gives them separate tokens. Arrival checks still compare the actual native locations. The Operations lifts use left landings. Both games must leave the download stance with event 7 and missiles before the host can depart. This also resets station readiness for the return briefing.
+The desktop graph follows Navigation 3 to room 39. The frozen GBA graph names shaft 40 as the terminal. The west branch requires the post-boss briefing. Room 74 replaces lobby 13 after the outage. Preview 05 gives them separate tokens. Arrival checks still compare the actual native locations. The Operations lifts use left landings. Both games must leave the download stance with event 7 and missiles before the host can depart. This also resets station readiness for the return briefing.
 
-The campaign test now checks 27 arrivals from the ship through the outage to Arachnus, including a host exit attempt while the guest remains on the terminal. The arena uses the reveal landing from practice because the upper corridor has a one-way wall. Campaign entry bypasses practice supplies and healing. The landing, lift placement and Select shortcuts are temporary.
+The campaign test now checks the first 27 arrivals from the ship through the outage to Arachnus, including a host exit attempt while the guest remains on the terminal. The arena uses the reveal landing from practice because the upper corridor has a one-way wall. Campaign entry bypasses practice supplies and healing. The landing, lift placement and Select shortcuts are temporary.
 
 ## Regression checks
 
 The smoke runner rewinds across the first door, crosses again and recalls the bookmark a second time. The campaign runner tests delayed arrival, guest damage, the missile download gate and the separate outage ID. It then triggers a native knockout, restores the pair, combines two contributions against Arachnus, checks slot 2 changes to ID 63 on both sides and retries again. The direct heartbeat is consumed once per desktop step after the initial cable handshake. Busy serial traffic during simultaneous fire previously caused the decoder to time out even when both players were alive. The heartbeat prevents that timeout in direct mode. F2 cable comparison still uses the original serial timeout.
+
+### Preview 06 regression
+
+The post-boss shell uses the active secondary attached to slot 2 during event 9, after the Arachnus encounter is armed. The coordinator counts native HP decreases since its previous joint write. Once one player has advanced to event 10, the other game receives the native pickup contact only in the exposed pickup pose. Each game handles its own equipment change, refill and message. Departure waits for both rewards and the end of the messages. Shell state is checkpointed with the visit.
+
+The runner checks a guest-first pickup, both refills, use of Morph Ball in Sector 1, and a return to the Main Deck with a retry on the lift landing. After a door clears the serial pose latch, a fresh direct pose can now drive rendering. The initial handshake and cable comparison still require serial data.
 
 Use `FUSION_ROM=/path/to/clean.gba python -m unittest discover -s tests -p 'test_campaign*.py'` for catalog, redirect and frozen graph checks.

@@ -140,25 +140,85 @@ int main(int argc, char **argv) {
     REQUIRE(arrived() && paired() && room(0) == 38 && room(1) == 38);
     REQUIRE(R(0, 0x1314) == 10 && R(1, 0x1314) == 10);
     unsigned reads = poseCount();
-    for (int tick = 0; tick < 825; ++tick) {
-        unsigned keys = 0;
-        if (tick >= 30 && tick < 72) keys = KEY(RIGHT);
-        if (tick >= 72 && tick < 78) keys = KEY(LEFT);
-        if (tick >= 365) keys = KEY(R) | (tick % 14 < 3 ? KEY(B) : 0);
-        REQUIRE(advanceSession(keys, keys));
-        REQUIRE(paired() && arrived());
+    // Align with the falling reveal landing, independent of checkpoint timing.
+    int wait = 0;
+    while (cores[0]->busRead16(cores[0], 0x0300125c) < 1604 && wait++ < 10)
+        REQUIRE(advanceSession(0, 0));
+    bool guestPickup = false;
+    for (int t = 0; t < 10100; ++t, ++frame) {
+        unsigned h = 0, g = 0;
+        int r = room(0);
+        if (t >= 30 && t < 72) h = g = KEY(RIGHT);
+        if (t >= 72 && t < 78) h = g = KEY(LEFT);
+        if (t >= 396 && t < 492)
+            h = g = KEY(R) | ((t - 396) % 12 < 2 ? KEY(B) : 0);
+        if (t == 621 || t == 622) h = g = KEY(R) | KEY(B);
+        if (t == 860 || t == 861) h = g = KEY(LEFT);
+        if (t == 877 || t == 878) g = KEY(R) | KEY(B);
+        if (t >= 995 && t < 1045) g = KEY(A);
+        if (t >= 1200 && t < 1650 && t % 15 < 4) h = g = KEY(A);
+        if (t >= 1700 && R(0, 0x2c) == 1) {
+            if (t > 9000) h = KEY(SELECT) | (r == 41 ? KEY(UP) : KEY(LEFT));
+            else if (t == 8690 || t == 8705) h = g = KEY(DOWN);
+            else if (t == 8850) h = g = KEY(UP);
+            else if (t >= 6100) {
+                if (r == 2 && (R(0, 0x60e4) != 81 || NAV_STAGE(0) != 2 || NAV_STAGE(1) != 2))
+                    h = g = t % 12 < 4 ? KEY(A) : 0;
+                else if (r != 0) h = KEY(SELECT) | KEY(RIGHT);
+            }
+        } else if (t >= 1700 && t < 9000) {
+            if (r == 28 || r == 19 || r == 34) h = KEY(SELECT) | KEY(DOWN);
+            else if (r == 20) h = KEY(SELECT) | KEY(UP);
+            else if (r == 21 && R(0, 0xb87) < 11) h = KEY(SELECT) | KEY(RIGHT);
+            else if ((r == 9 || r == 16) && (R(0, 0x60e4) != (r == 9 ? 17 : 6) ||
+                     NAV_STAGE(0) != 2 || NAV_STAGE(1) != 2)) h = g = t % 12 < 4 ? KEY(A) : 0;
+            else h = KEY(SELECT) | KEY(LEFT);
+        }
+        REQUIRE(advanceSession(h, g));
+        REQUIRE(!pairKnockedOut());
+        if (t == 590) {
+            REQUIRE(poseCount() > reads + 100);
+            for (int i = 0; i < 2; ++i) {
+                REQUIRE(R(i, 0x6688) && R(i, 0x668c));
+                REQUIRE(R(i, 0x6688) + R(i, 0x668c) >= 150);
+                REQUIRE(R(i, 0x1cd) == 63);
+            }
+        }
+        if (R(1, 0xb87) == 10 && R(0, 0xb87) == 9) guestPickup = true;
+        if (t == 1660) {
+            REQUIRE(guestPickup && world.shell.collected && !world.shell.remaining);
+            REQUIRE(world.shell.damage[0] && world.shell.damage[1]);
+            for (int i = 0; i < 2; ++i) {
+                REQUIRE(R(i, 0xb87) == 10 && (R(i, 0x131c) & 64));
+                REQUIRE(R(i, 0x1310) == 99 && R(i, 0x1314) == 10);
+            }
+        }
+        if (t == 8600) reads = poseCount();
+        // A live link alone does not guarantee that the partner was drawn.
+        if (t == 8640) {
+            for (int i = 0; i < 2; ++i) {
+                unsigned pixels = 0;
+                for (int j = 0; j < WIDTH * HEIGHT; ++j)
+                    if ((video[i][j] & 0xffffff) == 0x841884) ++pixels;
+                REQUIRE(pixels > 20);
+            }
+        }
+        if (t == 8800) {
+            REQUIRE(arrived() && paired() && poseCount() > reads + 100);
+            for (int i = 0; i < 2; ++i) {
+                REQUIRE(R(i, 0x2c) == 1 && room(i) == 0 && R(i, 0xb87) == 14);
+                REQUIRE(R(i, 0x1245) == 13); // Both actually curled up.
+            }
+        }
     }
-    REQUIRE(poseCount() > reads + 100);
-    for (int i = 0; i < 2; ++i) {
-        REQUIRE(R(i, 0x6688) && R(i, 0x668c));
-        REQUIRE(R(i, 0x6688) + R(i, 0x668c) >= 150);
-        REQUIRE(R(i, 0x1cd) == 63); // Slot 2 has changed to Core-X.
-    }
-    REQUIRE(retryPair(false) && retryCount() == 2);
-    REQUIRE(R(0, 0x1314) == 10 && R(1, 0x1314) == 10 && paired());
+    REQUIRE(arrived() && paired() && retryPair(false) && retryCount() == 2);
     for (int tick = 0; tick < 180; ++tick) REQUIRE(advanceSession(0, 0));
     REQUIRE(arrived() && paired());
-    printf("PASS paired knockout retry, Arachnus phase change and second retry\n");
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE(!R(i, 0x2c) && room(i) == 28 && R(i, 0xb87) == 14);
+        REQUIRE(cores[i]->busRead16(cores[i], 0x0300125c) == 639);
+    }
+    printf("PASS knockout retry, shared Core-X, guest pickup, Sector 1 Morph Ball and lift return\n");
     printf("host beam frames %u\n", rendered);
     endSession();
     printf("PASS %u arrivals, %u guest shot frames, %u guest damage publications\n",

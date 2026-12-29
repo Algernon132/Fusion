@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 source = Path(sys.argv[1])
-with ZipFile('dist/Fusion-Overdrive-Desktop-05.zip', 'w', ZIP_DEFLATED) as archive:
+with ZipFile('dist/Fusion-Overdrive-Desktop-06.zip', 'w', ZIP_DEFLATED) as archive:
     archive.write('dist/Fusion-Overdrive.exe', 'Fusion-Overdrive.exe')
     archive.write('desktop/Play.txt', 'Play.txt')
     archive.write(source / 'LICENSE', 'mGBA-LICENSE.txt')

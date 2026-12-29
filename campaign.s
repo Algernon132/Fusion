@@ -3,6 +3,27 @@
 .equ ROUTE_EDGE_SIZE,12
 
 route_room:
+.if DESKTOP
+    ldr r1,=0x0300002c
+    ldrb r2,[r1]
+    cmp r2,#0
+    beq main_deck
+    ldrb r1,[r1,#1]
+    ldr r3,=area_rooms
+area_lookup:
+    ldrb r0,[r3]
+    cmp r0,#255
+    moveq r0,#0
+    bxeq lr
+    cmp r0,r2
+    ldrbeq r0,[r3,#1]
+    cmpeq r0,r1
+    ldrbeq r0,[r3,#2]
+    bxeq lr
+    add r3,r3,#3
+    b area_lookup
+main_deck:
+.endif
     ldr r1,=0x0300002d
     ldrb r1,[r1]
     mov r0,#0
@@ -187,6 +208,22 @@ visit_idle:
 
 
 .if DESKTOP
+    ; Land on the side platform instead of falling through an idle lift.
+    cmp r7,#33
+    cmpne r7,#80
+    bne operations_lift
+    ldr r0,[r4,#0xdc]
+    cmp r0,#24
+    bne journey_separate
+    mov r0,#928
+    strh r0,[r5,#0x16]
+    cmp r7,#33
+    moveq r0,#640
+    movne r0,#1216
+    sub r0,r0,#1
+    strh r0,[r5,#0x18]
+    b journey_separate
+operations_lift:
     ; Operations has its doors on the left. Avoid the central lift shaft.
     cmp r7,#19
     cmpne r7,#20
@@ -231,6 +268,10 @@ journey_separate:
     strh r1,[r5,#0x16]
 
 route_navigation:
+.if DESKTOP
+    cmp r7,#81
+    beq route_station
+.endif
     cmp r7,#6
     beq route_station
     cmp r7,#17
@@ -381,6 +422,16 @@ route_have_peer:
     mov r0,#1
     str r0,[r4,#0xd0]
 
+.if DESKTOP
+    cmp r7,#81
+    beq route_host_readiness
+    cmp r7,#24
+    bne desktop_check_exit
+    cmp r11,#24
+    bne route_done
+    b route_host_pending
+desktop_check_exit:
+.endif
     cmp r7,#6
     beq route_host_readiness
     cmp r7,#17
@@ -699,6 +750,19 @@ route_door:
     movne r3,#16
     strh r3,[r5,#0x12]
     ldr ip,=0x08069185
+.if DESKTOP
+    ; Type 0x51 uses the cross-area elevator loader, including door zero.
+    ldrb r3,[r11,#1]
+    cmp r7,#33
+    cmpeq r3,#80
+    beq cross_area
+    cmp r7,#80
+    cmpeq r3,#33
+    bne normal_door
+cross_area:
+    ldr ip,=0x0806937d
+normal_door:
+.endif
     mov lr,pc
     bx ip
     mov r0,#0

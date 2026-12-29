@@ -1,4 +1,4 @@
-FUSION OVERDRIVE  /  Desktop preview 05
+FUSION OVERDRIVE  /  Desktop preview 06
 Windows x64  |  Local two-player  |  v16 Arrival
 
 1. Extract the ZIP. Run Fusion-Overdrive.exe.
@@ -33,9 +33,10 @@ Fire / cancel       X or B              J              Numpad 1
 L / R               LB / RB             Q / E          Numpad 4 / 6
 Select / Start      Back / Start        U / I          Numpad 7 / 8
 
+F4 toggles area, room, story event, visit and Morph Ball status.
 F1 shows controls. F2 switches between direct and cable sync.
 F3 switches between side-by-side and stacked views. F11 toggles fullscreen.
-Direct is the default. Both modes use desktop arrival checks and a link.
+Stay in Direct for shared Core-X combat. Both modes use desktop arrival checks and a link.
 F2 changes poses, shots, damage, and enemy movement. Doors always use desktop sync.
 P pauses both screens. M mutes host audio.
 Switching away pauses both games. Esc closes the app.
@@ -66,8 +67,30 @@ TO MISSILE DATA AND ARACHNUS
   Right into the arena. The prototype places you past the one-way wall.
   Use R + Fire for missiles. A knockout restarts the room. Release
   Select during dialogue.
-- The shortcuts are temporary. Progress beyond this encounter and
-  co-op saving are still in development.
+- Try to save at least three missiles between you for the flying
+  Core-X shell. Either player can absorb the exposed X. Wait for
+  both messages to clear, then press Down twice to test Morph Ball.
+
+AFTER ARACHNUS
+
+Use these Select shortcuts with P1. Release Select during dialogue.
+Both players tap A through each Navigation briefing. F4 shows room IDs.
+
+- Left from the arena through 14 to 21. Go RIGHT to Navigation 9.
+- After the briefing, head Left through 21, 33, 70 and 18 to Navigation
+  16. After the next briefing, go Left to 20.
+- Up to 23, Left through 41 to 19, Down through 34 to 24.
+  Go Left to the Sector 1 lift in 28.
+- Select + Down takes both players into Sector 1. Go Right to
+  Navigation. Finish the briefing together. Go Right through the
+  stations to the first large room (F4 shows A1 R0 E14).
+- Try rolling around together. This room is the current endpoint.
+  To return, use Select + Left through the stations to the lift in
+  A1 R41, then Select + Up. Wait for both players to land in A0 R28.
+
+These are temporary shortcuts. They can skip scenes and do not unlock
+the rest of the sector. If stuck, take a screenshot with F4 on before
+trying F8. Note which player acted last and whether F8 helped.
 
 This is an unsigned experimental build. The Windows UI, sound and physical
 controllers need playtesting. The underlying game still uses an emulated

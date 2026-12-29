@@ -7,9 +7,16 @@ struct mCore;
 enum { VISIT_LOADED = 1u << 24 };
 static inline unsigned visitRoute(uint32_t token) { return (token >> 16) & 255; }
 
+struct ShellState {
+    uint32_t visit;
+    unsigned remaining, damage[2];
+    bool collected;
+};
+
 struct WorldStats {
     unsigned approvals, shotFrames[2], damageUpdates[2];
     uint32_t lastApproval;
+    struct ShellState shell;
 };
 
 void syncWorld(struct mCore *cores[2], struct WorldStats *stats, bool direct);

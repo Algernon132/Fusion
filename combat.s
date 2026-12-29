@@ -427,6 +427,12 @@ combat_draw:
     beq combat_draw_done
 .endif
     ldr r0,[r4,#0x40]
+.if DESKTOP
+    ; The serial pose latch may be empty after a direct room crossing.
+    cmp r0,#0
+    ldreq r0,[r4,#0xec]
+    andeq r0,r0,#0x10000000
+.endif
     cmp r0,#0
     beq combat_draw_done
     ldr r0,[r4,#0x34]

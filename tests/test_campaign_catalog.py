@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from campaign_catalog import DoorID, index_doors, read_areas
-from campaign_route import campaign_edges, native_room_table
+from campaign_route import campaign_edges, native_room_table, sector_edges, SECTOR_ROUTES
 
 
 def row(room, target, kind=20):
@@ -43,3 +43,13 @@ class CatalogTests(unittest.TestCase):
         for edge in cross:
             self.assertEqual(graph[edge.destination].destination, edge.source)
         self.assertEqual(graph[DoorID(0, 66)].destination_room, 39)
+
+        shortcuts = {(e.source, e.destination): e.min_event for e in sector_edges(graph) if e.flags}
+        self.assertEqual(shortcuts[33, 80], 13)
+        self.assertEqual(shortcuts[80, 33], 13)
+        self.assertEqual(shortcuts[81, 82], 14)
+        self.assertNotEqual(SECTOR_ROUTES[1, 0], native_room_table(desktop=True)[0])
+        broken = dict(graph)
+        broken[DoorID(0, 67)] = graph[DoorID(0, 66)]
+        with self.assertRaises(ValueError):
+            list(sector_edges(broken))

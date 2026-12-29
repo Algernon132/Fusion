@@ -9,7 +9,7 @@
 #include "session.h"
 
 static const wchar_t title[] = L"Fusion Overdrive  /  Local Co-op";
-static bool direct = true, stacked, fullscreen;
+static bool direct = true, stacked, fullscreen, diagnostics;
 static bool paused, muted, focused, done, pad[2];
 static HWAVEOUT output;
 static const wchar_t *notice;
@@ -148,9 +148,16 @@ static void paint(HWND window) {
     }
     SetTextColor(dc, RGB(212,225,241));
     wchar_t status[130];
-    swprintf(status, 130, L"%ls     |     F1 Help    F5 Mark    F8 Retry    F9 Recall    P Pause    M %ls",
+    swprintf(status, 130, L"%ls     |     F1 Help    F4 Info    F5 Mark    F8 Retry    F9 Recall    M %ls",
              paused || !focused ? L"Paused" : paired() ? (direct ? L"Direct" : L"Cable") : L"Link Mode",
              muted ? L"Unmute" : output ? L"Mute" : L"No audio");
+    if (diagnostics) {
+        struct PlaytestInfo a = playtestInfo(0), b = playtestInfo(1);
+        swprintf(status, 130, L"%ls   P1  A%u R%u E%u V%u %ls    |    P2  A%u R%u E%u V%u %ls",
+                 paired() ? (arrived() ? L"Linked" : L"Loading") : L"Waiting",
+                 a.area, a.room, a.event, a.visit, a.morph ? L"Ball" : L"",
+                 b.area, b.room, b.event, b.visit, b.morph ? L"Ball" : L"");
+    }
     if (notice && (LONG)(until - GetTickCount()) > 0)
         swprintf(status, 130, L"%ls", notice);
     RECT footer = {0,bottom,w,h};
@@ -179,6 +186,7 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_ESCAPE) { DestroyWindow(window); return 0; }
         if (wp == VK_F2) { direct = !direct; setDirect(direct); }
         if (wp == VK_F3) stacked = !stacked;
+        if (wp == VK_F4) diagnostics = !diagnostics;
         if (wp == VK_F5) notifyPair(markPair() ? L"Both players bookmarked" : L"Wait for both players to finish loading");
         if (wp == VK_F8 || wp == VK_F9) rewindPair(wp == VK_F9);
         if (wp == VK_F11) toggleFull(window);
@@ -192,6 +200,7 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 L"P1   WASD   |   K jump   |   J fire   |   Q / E shoulders\nU Select   |   I Start\n\n"
                 L"P2   Arrows + number pad (Num Lock on)\n2 jump   |   1 fire   |   4 / 6 shoulders   |   7 Select   |   8 Start\n\n"
                 L"F2 direct / cable sync   |   F3 screen layout   |   F11 fullscreen\n"
+                L"F4 playtest info (area, room, event, visit, Morph Ball)\n"
                 L"F5 bookmark both   |   F8 retry room   |   F9 recall bookmark\n"
                 L"Knockouts retry together. Marks expire when you close the app.\n"
                 L"Host leads through doors. P pauses both. M toggles host sound.",

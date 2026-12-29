@@ -20,6 +20,12 @@ link_badge:
     beq badge_wait
 .endif
     ldr r3,[r4,#0x40]
+.if DESKTOP
+    ; The serial pose latch may be empty after a direct room crossing.
+    cmp r3,#0
+    ldreq r3,[r4,#0xec]
+    andeq r3,r3,#0x10000000
+.endif
     cmp r3,#0
     beq badge_wait
     ldr r3,[r4,#12]

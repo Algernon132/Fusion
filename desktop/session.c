@@ -43,10 +43,12 @@ bool arrived(void) {
            !cores[0]->busRead16(cores[0], 0x030066d4) && !cores[1]->busRead16(cores[1], 0x030066d4);
 }
 int positionX(int i) { return cores[i]->busRead16(cores[i], 0x0300125a); }
+static bool boot = true;
+
 bool paired(void) {
     for (int i = 0; i < 2; ++i)
         if (byteAt(i, 0x6034) != 4 || byteAt(i, 0x6008) != 1 + 16*i ||
-            !byteAt(i, 0x6040) || !byteAt(i, 0x600c)) return false;
+            ((boot || !direct) && !byteAt(i, 0x6040)) || !byteAt(i, 0x600c)) return false;
     return true;
 }
 
@@ -146,7 +148,7 @@ static unsigned menu(int i) {
 }
 
 bool advanceSession(unsigned p1, unsigned p2) {
-    static bool boot = true;
+
     if (failed) return false;
     if (boot && paired()) boot = false;
     if (!boot) {
@@ -189,4 +191,11 @@ void endSession(void) {
     GBASIOLockstepCoordinatorDeinit(&bus);
     mLogSetDefaultLogger(NULL);
     mStandardLoggerDeinit(&logger);
+}
+
+struct PlaytestInfo playtestInfo(int i) {
+    return (struct PlaytestInfo){
+        byteAt(i, 0x2c), room(i), byteAt(i, 0xb87),
+        cores[i]->busRead16(cores[i], 0x030066d0), (byteAt(i, 0x131c) & 64) != 0
+    };
 }
