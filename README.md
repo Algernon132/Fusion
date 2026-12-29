@@ -1,10 +1,10 @@
 # Fusion Overdrive
 
-**Desktop preview** — [Windows local co-op setup and build instructions](desktop/README.md). This experimental branch runs two embedded mGBA cores in one window using v16 Arrival. The standard ROM build below remains available.
+**Desktop Preview 05** is the primary development path on this branch. [Windows setup, controls and milestones](desktop/README.md) cover local co-op from the ship through the first Arachnus phase, with paired room retries. The standalone app requires a clean US ROM. The following release notes describe the separate GBA builds.
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 
-**v15 is the current playtest.** It reads native Main Deck connections from your clean ROM. Campaign progression beyond the second briefing is experimental. v14 remains the reproducible fallback. Arachnus practice is still separate. See the [route and controls](#release-history) below.
+**v15 is the default GBA build.** It reads native Main Deck connections from your clean ROM. Campaign progression beyond the second briefing is experimental. v14 remains the reproducible fallback. Arachnus practice is still separate. See the [route and controls](#release-history) below.
 
 **Experimental v16** adds timer-paced transfers and a matching arrival check for each door visit. Rebuild both sides together. Earlier v16 images use an incompatible handshake. Use `python build.py clean.gba --version 16` on a clean input. See [measurements and limitations](docs/link-bursts.md). Both players need the same version.
 

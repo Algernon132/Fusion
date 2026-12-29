@@ -1,4 +1,4 @@
-FUSION OVERDRIVE  /  Desktop preview 04
+FUSION OVERDRIVE  /  Desktop preview 05
 Windows x64  |  Local two-player  |  v16 Arrival
 
 1. Extract the ZIP. Run Fusion-Overdrive.exe.
@@ -11,6 +11,14 @@ Windows x64  |  Local two-player  |  v16 Arrival
 No BIOS or separate emulator installation is required. The app runs two
 private copies in memory. Your original game and existing saves are left
 alone. Progress is temporary. Closing the window ends the session.
+
+RETRY AND BOOKMARKS
+
+When either player is knocked out, both return to the room checkpoint.
+F8 retries the last stable room entry manually, including after a stall
+in gameplay. F5 bookmarks both players together. F9 restores that pair.
+Wait until both games finish loading before pressing F5. Restoring a
+bookmark also starts a new room checkpoint there. Closing clears both.
 
 CONTROLS
 
@@ -28,7 +36,7 @@ Select / Start      Back / Start        U / I          Numpad 7 / 8
 F1 shows controls. F2 switches between direct and cable sync.
 F3 switches between side-by-side and stacked views. F11 toggles fullscreen.
 Direct is the default. Both modes use desktop arrival checks and a link.
-F2 changes poses, shots, damage, enemy movement and door requests.
+F2 changes poses, shots, damage, and enemy movement. Doors always use desktop sync.
 P pauses both screens. M mutes host audio.
 Switching away pauses both games. Esc closes the app.
 Avoid Start + Select together. That exits the underlying Link Mode.
@@ -56,7 +64,7 @@ TO MISSILE DATA AND ARACHNUS
 - Both players advance the outage briefing. P1 uses Select + Right
   through the dark lobby, Select + Down in the shaft, and Select +
   Right into the arena. The prototype places you past the one-way wall.
-  Use R + Fire for missiles. A knockout can break the link. Release
+  Use R + Fire for missiles. A knockout restarts the room. Release
   Select during dialogue.
 - The shortcuts are temporary. Progress beyond this encounter and
   co-op saving are still in development.

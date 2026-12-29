@@ -1,5 +1,6 @@
 """Generate the v15 campaign room graph without embedding game data."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from campaign_catalog import POINTERS, DoorID, index_doors, read_areas
 
 
 LEFT = 32
@@ -92,30 +93,30 @@ SHORTCUTS = {
 }
 MIN_EVENT = {(5, 11): 3, (5, 14): 3, (8, 26): 3,
              (23, 24): 9, (25, 24): 9, (29, 30): 7}
-POINTERS = 0x79B894
+
 
 
 # The frozen v15/v16 table labels the shaft at 40 as Missile Data.
 # On desktop follow the real Navigation 3 hatch to the terminal in 39.
 DESKTOP_ROOMS = tuple(Room(29, 39, room.name) if room.route == 29 else room
-                      for room in ROOMS)
+                      for room in ROOMS) + (Room(74, 74, "Operations lobby, power outage"),)
 DESKTOP_SHORTCUTS = {**SHORTCUTS, (15, 16): RIGHT, (31, 29): LEFT,
-                     (29, 31): RIGHT, (31, 21): RIGHT, (21, 20): DOWN,
+                     (29, 31): RIGHT, (31, 21): RIGHT, (21, 20): DOWN, (74, 22): RIGHT,
                      (19, 18): LEFT, (18, 17): LEFT}
-DESKTOP_MIN_EVENT = {**MIN_EVENT, (15, 16): 3, (31, 29): 5, (29, 31): 7, (21, 22): 9}
+DESKTOP_MIN_EVENT = {**MIN_EVENT, (15, 16): 3, (31, 29): 5, (29, 31): 7, (21, 22): 9, (74, 22): 9}
 
 
 def native_room_table(*, desktop=False):
     rooms = DESKTOP_ROOMS if desktop else ROOMS
     table = [0] * (max(room.native for room in rooms) + 1)
+    used = set()
     for room in rooms:
         if room.route == 10:
             continue
-        if table[room.native] or not 1 <= room.route <= 31:
+        if table[room.native] or room.route in used or not 1 <= room.route <= (254 if desktop else 31):
             raise ValueError("Invalid room mapping")
         table[room.native] = room.route
-    if desktop:
-        table[74] = table[13]  # Power outage variant of the Operations lobby.
+        used.add(room.route)
     return table
 
 
@@ -136,28 +137,26 @@ def read_doors(rom):
     raise ValueError("Missing door terminator")
 
 
-def connections(doors, *, desktop=False):
+def connections(doors, *, desktop=False, catalog=None):
     """Follow destination indices only within the supported room set."""
     table = native_room_table(desktop=desktop)
     rooms = {n: route for n, route in enumerate(table) if route}
-    if desktop:
-        # Redirected arrivals share a token only when supported exits match.
-        def exits(native):
-            return {tuple(r[2:8]) for r in doors if r[1] == native and r[6]
-                    and r[6] < len(doors) and doors[r[6]][1] in rooms}
-        if exits(13) != exits(74):
-            raise ValueError("Operations lobby variant has different exits")
-        del rooms[74]
     shortcuts = DESKTOP_SHORTCUTS if desktop else SHORTCUTS
     gates = DESKTOP_MIN_EVENT if desktop else MIN_EVENT
     seen = set()
-    for row in doors:
+    for index, row in enumerate(doors):
         _, room, x, right, y, bottom, target, facing = row[:8]
         if not target or room not in rooms:
             continue
         if target >= len(doors) or x > right or y > bottom:
             raise ValueError("Invalid native door")
-        other = doors[target][1]
+        if catalog is None:
+            other = doors[target][1]
+        else:
+            link = catalog[DoorID(0, index)]
+            if link.destination.area != 0:
+                continue  # No native sector spawn policy yet.
+            other = link.destination_room
         if other not in rooms:
             continue
         pair = rooms[room], rooms[other]
@@ -182,20 +181,41 @@ def connections(doors, *, desktop=False):
                        min_event=minimum)
 
 
+# Native event overrides use the same source hatch but load a different room.
+# Each destination has its own arrival identity and its own ROM-derived exits.
+DESKTOP_REDIRECTS = {(31, 21): (9, 74)}
+
+
+def campaign_edges(doors, *, desktop=False, catalog=None):
+    for record in connections(doors, desktop=desktop, catalog=catalog):
+        redirect = DESKTOP_REDIRECTS.get((record.source, record.destination)) if desktop else None
+        if not redirect:
+            yield record
+            continue
+        event, target = redirect
+        yield replace(record, max_event=event-1)
+        yield replace(record, destination=target, min_event=event)
+
+
 def assembly(rom, *, desktop=False):
-    records = list(connections(read_doors(rom), desktop=desktop))
+    if desktop:
+        areas = read_areas(rom)
+        records = list(campaign_edges(areas[0], desktop=True, catalog=index_doors(areas)))
+    else:
+        records = list(campaign_edges(read_doors(rom)))
     # Practice deliberately enters via the antechamber's real boss door.
     boss = next(r for r in records if (r.source, r.destination) == (23, 24))
     records.append(edge(9, 10, UP, boss.door_x, boss.door_y, shortcut=True))
     table = native_room_table(desktop=desktop)
     lines = [".align 4", "v15_room_table:",
              ".byte " + ", ".join(map(str, table)), ".align 4", "v15_edge_table:"]
-    keys = set()
+    keys = {}
     for r in sorted(records, key=lambda r: (r.source, -r.flags)):
         if r.flags:
-            if (r.source, r.key) in keys:
+            ranges = keys.setdefault((r.source, r.key), [])
+            if any(lo <= r.max_event and r.min_event <= hi for lo, hi in ranges):
                 raise ValueError("Ambiguous shortcut")
-            keys.add((r.source, r.key))
+            ranges.append((r.min_event, r.max_event))
         fields = (r.source, r.destination, r.key, r.flags, r.x_start, r.x_end,
                   r.y_start, r.y_end, r.door_x, r.door_y, r.min_event, r.max_event)
         if not all(0 <= n <= 255 for n in fields):

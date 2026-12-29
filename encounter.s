@@ -52,6 +52,8 @@ desktop_no_position:
     ldr r0,[r4,#0x69c]
     mov r2,r0,lsr #16
     ldr r3,[r4,#0x6d0]
+    mov r3,r3,lsl #16
+    mov r3,r3,lsr #16
     cmp r2,r3
     bne desktop_damage_done
     mov r2,r0,lsr #8

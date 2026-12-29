@@ -210,7 +210,11 @@ burst_stage:
     cmp r0,#1
     ldrbeq r1,[r3,#0x2d]
     cmp r0,#2
+.if DESKTOP
+    moveq r1,#0
+.else
     ldreq r1,[ip,#48]
+.endif
     streq r1,[ip,#56]
     moveq r1,r1,lsr #8
     cmp r0,#3

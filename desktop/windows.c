@@ -11,8 +11,24 @@
 static const wchar_t title[] = L"Fusion Overdrive  /  Local Co-op";
 static bool direct = true, stacked, fullscreen;
 static bool paused, muted, focused, done, pad[2];
-static HFONT font;
 static HWAVEOUT output;
+static const wchar_t *notice;
+static DWORD until;
+static void notifyPair(const wchar_t *text) {
+    notice = text;
+    until = GetTickCount() + 2200;
+}
+
+static void rewindPair(bool manual) {
+    if (retryPair(manual)) {
+        if (output) waveOutReset(output);
+        notifyPair(manual ? L"Both players restored to bookmark" : L"Retrying room together");
+    } else {
+        notifyPair(manual ? L"No usable bookmark" : L"No usable room checkpoint");
+    }
+}
+
+static HFONT font;
 static WAVEHDR queue[5];
 static int16_t pcm[5][4096];
 
@@ -132,9 +148,11 @@ static void paint(HWND window) {
     }
     SetTextColor(dc, RGB(212,225,241));
     wchar_t status[130];
-    swprintf(status, 130, L"%ls     |     F1 Help    F2 Sync    F3 Layout    F11 Full    P Pause    M %ls",
+    swprintf(status, 130, L"%ls     |     F1 Help    F5 Mark    F8 Retry    F9 Recall    P Pause    M %ls",
              paused || !focused ? L"Paused" : paired() ? (direct ? L"Direct" : L"Cable") : L"Link Mode",
              muted ? L"Unmute" : output ? L"Mute" : L"No audio");
+    if (notice && (LONG)(until - GetTickCount()) > 0)
+        swprintf(status, 130, L"%ls", notice);
     RECT footer = {0,bottom,w,h};
     DrawTextW(dc, status, -1, &footer, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     BitBlt(front, 0, 0, w, h, dc, 0, 0, SRCCOPY);
@@ -161,6 +179,8 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_ESCAPE) { DestroyWindow(window); return 0; }
         if (wp == VK_F2) { direct = !direct; setDirect(direct); }
         if (wp == VK_F3) stacked = !stacked;
+        if (wp == VK_F5) notifyPair(markPair() ? L"Both players bookmarked" : L"Wait for both players to finish loading");
+        if (wp == VK_F8 || wp == VK_F9) rewindPair(wp == VK_F9);
         if (wp == VK_F11) toggleFull(window);
         if (wp == 'P') paused = !paused;
         if (wp == 'M') muted = !muted;
@@ -172,6 +192,8 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 L"P1   WASD   |   K jump   |   J fire   |   Q / E shoulders\nU Select   |   I Start\n\n"
                 L"P2   Arrows + number pad (Num Lock on)\n2 jump   |   1 fire   |   4 / 6 shoulders   |   7 Select   |   8 Start\n\n"
                 L"F2 direct / cable sync   |   F3 screen layout   |   F11 fullscreen\n"
+                L"F5 bookmark both   |   F8 retry room   |   F9 recall bookmark\n"
+                L"Knockouts retry together. Marks expire when you close the app.\n"
                 L"Host leads through doors. P pauses both. M toggles host sound.",
                 title, MB_OK);
         InvalidateRect(window, NULL, FALSE);
@@ -223,6 +245,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR args, int show)
             MessageBoxW(window,L"Link stopped. Reopen the app to start a new session.",title,MB_ICONERROR);
             break;
         }
+        if (pairKnockedOut()) rewindPair(false);
         audioFrame();
         InvalidateRect(window,NULL,FALSE);
         UpdateWindow(window);

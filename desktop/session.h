@@ -18,3 +18,7 @@ size_t takeAudio(int16_t *samples, size_t frames);
 void endSession(void);
 void setDirect(bool value);
 unsigned poseCount(void);
+bool markPair(void);
+bool retryPair(bool manual);
+unsigned retryCount(void);
+bool pairKnockedOut(void);

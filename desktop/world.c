@@ -12,28 +12,29 @@ enum {
 // Selection can cross the cable while the two games are in different rooms.
 // Only the desktop coordinator may grant arrival, from a paired observation.
 // Retain approval if one side consumes it one gameplay tick before the other.
-static void doors(struct mCore *c[2], struct WorldStats *stats, uint16_t a, uint16_t b, bool same) {
-    bool approve = same && (a & 32) && a == b &&
+static void doors(struct mCore *c[2], struct WorldStats *stats, uint32_t a, uint32_t b, bool same) {
+    bool approve = same && (a & VISIT_LOADED) && a == b &&
         c[0]->busRead32(c[0], RESET_SEEN) && c[1]->busRead32(c[1], RESET_SEEN);
     if (approve && stats->lastApproval != a) {
         ++stats->approvals;
         stats->lastApproval = a;
     }
-    c[0]->busWrite32(c[0], DOOR, approve ? b : b & ~32u);
-    c[1]->busWrite32(c[1], DOOR, approve ? a : a & ~32u);
+    c[0]->busWrite32(c[0], DOOR, approve ? b : b & ~VISIT_LOADED);
+    c[1]->busWrite32(c[1], DOOR, approve ? a : a & ~VISIT_LOADED);
 }
 
 // Bit 31 selects direct reports. Bit 30 indicates a common source room.
 // The guest still resolves and validates the exit in the native door table.
-static void routeReports(struct mCore *c[2], uint16_t host, uint16_t guest, bool same) {
+static void routeReports(struct mCore *c[2], uint32_t host, uint32_t guest, bool same, bool direct) {
     uint32_t status = 0x80000000u;
+    if (direct) status |= 0x20000000u;
     uint32_t pending = c[0]->busRead32(c[0], BASE + 0xd4);
-    bool selection = pending && pending == (host & 31) && !(host & 32) &&
+    bool selection = pending && pending == visitRoute(host) && !(host & VISIT_LOADED) &&
         c[0]->busRead32(c[0], WAITING) && !c[1]->busRead32(c[1], WAITING) &&
-        (host >> 6) == (((guest >> 6) + 1) & 1023);
+        (uint16_t)host == (uint16_t)(guest + 1);
     if (same && (host == guest || selection)) status |= 0x40000000u;
     unsigned station = c[1]->busRead16(c[1], BASE + 0xe4);
-    unsigned ready = (station >> 8) == 2 ? station & 31 : 0;
+    unsigned ready = (station >> 8) == 2 ? station & 255 : 0;
     c[0]->busWrite32(c[0], ROUTE, status | ready);
     c[1]->busWrite32(c[1], ROUTE, status | (selection ? pending : 0));
 }
@@ -99,12 +100,12 @@ void syncWorld(struct mCore *c[2], struct WorldStats *stats, bool direct) {
         c[i]->busWrite32(c[i], DAMAGE, 0);
     }
     if (!active) return;
-    uint16_t a = c[0]->busRead16(c[0], TOKEN), b = c[1]->busRead16(c[1], TOKEN);
+    uint32_t a = c[0]->busRead32(c[0], TOKEN), b = c[1]->busRead32(c[1], TOKEN);
     unsigned location = c[0]->busRead16(c[0], LOCATION);
     bool same = location == c[1]->busRead16(c[1], LOCATION);
     doors(c, stats, a, b, same);
-    if (direct) routeReports(c, a, b, same);
-    if (!direct || !same || a != b || (a && !(a & 32))) return;
+    routeReports(c, a, b, same, direct);
+    if (!direct || !same || a != b || (a && !(a & VISIT_LOADED))) return;
     for (int i = 0; i < 2; ++i)
         if (c[i]->busRead32(c[i], WAITING) || !c[i]->busRead32(c[i], BASE + 0xd0) ||
             c[i]->busRead16(c[i], 0x03000be0) != 2) return;

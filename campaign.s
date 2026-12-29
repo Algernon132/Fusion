@@ -52,6 +52,11 @@ route_schedule_station:
     cmp r3,#2
     moveq r1,r0
 route_schedule_pack:
+.if DESKTOP
+    ; Never truncate a desktop ID into a legacy route. Keep burst cadence.
+    mov r0,#0
+    mov r1,#0
+.endif
     bl route_pack
     b combat_scheduled
 
@@ -149,10 +154,19 @@ route_tick:
     cmp r1,#0
     beq route_wait
     ldr r1,[r4,#0x6d0]
+.if DESKTOP
+    mov r2,r1,lsr #16
+    and r2,r2,#255
+.else
     and r2,r1,#31
+.endif
     cmp r7,r2
     bne route_wait
+.if DESKTOP
+    orr r1,r1,#0x1000000
+.else
     orr r1,r1,#32
+.endif
     str r1,[r4,#0x6d0]
 .if DESKTOP
     ldr r2,[r4,#0x694]
@@ -331,14 +345,12 @@ route_freshness:
 .if DESKTOP
     ldr r0,[r4,#0xec]
     tst r0,#0x80000000
-    beq route_serial
+    beq route_wait
     tst r0,#0x40000000
     beq route_wait
-    and r2,r0,#31
-    orr r0,r7,r2,lsl #5
-    b route_have_peer
-route_serial:
-.endif
+    and r0,r0,#255
+    mov r1,r7
+.else
     ldr r0,[r4,#0xc8]
     cmp r0,#0
     beq route_wait
@@ -353,6 +365,7 @@ route_serial:
     ldr r0,[r4,#0xc4]
 route_have_peer:
     and r1,r0,#31
+.endif
     ; A guest can finish loading while the host is counting down.
     ldr r2,[r4,#0xd4]
     cmp r2,#0
@@ -392,8 +405,12 @@ route_host_readiness:
     mov r3,r2,lsr #8
     cmp r3,#2
     blo route_wait
+.if DESKTOP
+    mov r0,r11
+.else
     mov r0,r11,lsr #5
     and r0,r0,#31
+.endif
     cmp r0,r7
     bne route_wait
 
@@ -426,7 +443,11 @@ route_departure_pending:
 .else
     ldreq r0,[r4,#0x6c8]
 .endif
+.if DESKTOP
+    biceq r0,r0,#0x1000000
+.else
     biceq r0,r0,#32
+.endif
     ldreq r1,[r4,#0x6d0]
     cmpeq r0,r1
     beq route_go
@@ -441,8 +462,12 @@ route_departure_pending:
     b route_go
 
 route_guest:
+.if DESKTOP
+    mov r2,r11
+.else
     mov r2,r11,lsr #5
     and r2,r2,#31
+.endif
     cmp r2,#0
     moveq r2,r1
     cmp r2,r1
@@ -459,6 +484,14 @@ route_done:
     mov r0,#0
     b visit_return
 visit_next:
+.if DESKTOP
+    ; Low halfword stays compatible with pose and damage visit stamps.
+    ldr r0,[r4,#0x6d0]
+    add r0,r0,#1
+    mov r0,r0,lsl #16
+    mov r0,r0,lsr #16
+    orr r0,r0,r2,lsl #16
+.else
     ; 10-bit visit number, 5-bit reviewed route, bit 5 reserved for arrival.
     ldr r0,[r4,#0x6d0]
     add r0,r0,#64
@@ -466,6 +499,7 @@ visit_next:
     mov r0,r0,lsr #16
     bic r0,r0,#63
     orr r0,r0,r2
+.endif
     bx lr
 visit_abort:
     mov r0,#1

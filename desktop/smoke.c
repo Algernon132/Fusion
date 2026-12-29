@@ -22,6 +22,7 @@ int main(int argc, char **argv) {
             for (int i = 0; i < 2; ++i) x[i] = positionX(i);
         }
         int t = start < 0 ? -1 : n - start;
+        if (t == 160 && !markPair()) return 9;
         if (t == 75) setDirect(false);
         if (t == 145) setDirect(true);
         if (!advanceSession(t >= 270 ? KEY(LEFT) : 0, t >= 180 && t < 215 ? KEY(RIGHT) : 0)) return 3;
@@ -35,8 +36,20 @@ int main(int argc, char **argv) {
         if (t == 245 && !memcmp(video[0], video[1], sizeof video[0])) return 5;
         if (t == 245 && (positionX(0) != x[0] || positionX(1) <= x[1])) return 4;
         if (t > 200 && paired() && arrived() && room(0) == 3 && room(1) == 3) {
+            for (int tick = 0; tick < 12; ++tick) if (!advanceSession(0, 0)) return 17;
+            if (!retryPair(false) || room(0) != 3 || room(1) != 3) return 10;
+            if (!retryPair(true) || room(0) != 0 || room(1) != 0) return 11;
+            for (int step = 0; step < 540; ++step) {
+                if (!advanceSession(KEY(LEFT), 0)) return 12;
+                if (arrived() && room(0) == 3 && room(1) == 3 && paired()) break;
+                if (step == 539) return 13;
+            }
+            if (!retryPair(true) || retryCount() != 3) return 14;
+            for (int step = 0; step < 120; ++step)
+                if (!advanceSession(0, 0)) return 15;
+            if (!paired() || room(0) || room(1)) return 16;
             endSession();
-            printf("PASS direct/cable swap, partner pixels, independent movement and corridor arrival (%u direct reads)\n", poseCount());
+            printf("PASS direct/cable swap, partner pixels, independent movement, paired bookmark and corridor retry (%u direct reads)\n", poseCount());
             return 0;
         }
     }

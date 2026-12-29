@@ -52,18 +52,18 @@ fi
 cmake -S "$src" -B "$lib" "${opts[@]}"
 cmake --build "$lib" --target mgba -j4
 if [[ $1 == campaign ]]; then
-    cc "${flags[@]}" -DUSE_PTHREADS desktop/poses.c desktop/world.c desktop/campaign_test.c \
+    cc "${flags[@]}" -DUSE_PTHREADS desktop/poses.c desktop/world.c desktop/checkpoint.c desktop/campaign_test.c \
        "$lib/libmgba.a" -lm -pthread -o "$out/campaign-runner"
     "$out/campaign-runner" "$rom"
     exit
 fi
 if [[ $1 == smoke ]]; then
-    cc "${flags[@]}" -DUSE_PTHREADS desktop/session.c desktop/poses.c desktop/world.c desktop/smoke.c "$lib/libmgba.a" \
+    cc "${flags[@]}" -DUSE_PTHREADS desktop/session.c desktop/poses.c desktop/world.c desktop/checkpoint.c desktop/smoke.c "$lib/libmgba.a" \
        -lm -pthread -o "$out/smoke-runner"
     "$out/smoke-runner" "$rom"
     exit
 fi
-"$out/zcc" "${flags[@]}" -D_FILE_OFFSET_BITS=64 desktop/session.c desktop/poses.c desktop/world.c desktop/windows.c \
+"$out/zcc" "${flags[@]}" -D_FILE_OFFSET_BITS=64 desktop/session.c desktop/poses.c desktop/world.c desktop/checkpoint.c desktop/windows.c \
     "$lib/libmgba.a" -lws2_32 -lshlwapi -luser32 -lgdi32 -lcomdlg32 -lwinmm \
     -lxinput9_1_0 -lshell32 -lole32 -Wl,--subsystem,windows -s -o dist/Fusion-Overdrive.exe
 python desktop/package.py "$src"

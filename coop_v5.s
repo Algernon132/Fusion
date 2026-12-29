@@ -349,6 +349,20 @@ v5_serial_error:
     str r0,[r4,#16]
     str r0,[r4,#20]
 v5_send:
+.if DESKTOP
+    ; The host has stepped both linked cores this frame. A busy serial
+    ; stream must not tear down an established direct session mid-fight.
+    ldr r0,[r4,#0xec]
+    tst r0,#0x20000000
+    beq desktop_age
+    bic r0,r0,#0x20000000
+    str r0,[r4,#0xec]
+    ldr r0,[r4,#0x34]
+    cmp r0,#4
+    moveq r0,#60
+    streq r0,[r4,#12]
+desktop_age:
+.endif
     ; All paths, including completed but corrupt transfers, age the session.
     ldr r0,[r4,#12]
     cmp r0,#0

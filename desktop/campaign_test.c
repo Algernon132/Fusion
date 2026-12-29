@@ -22,12 +22,12 @@ int main(int argc, char **argv) {
         // Withhold the guest reset witness for one tick on the first crossing.
         // Also check that a loaded token from a previous visit cannot release it.
         if (!delayed && R(0, 0x66d4) && R(1, 0x66d4) &&
-            (R(0, 0x66d0) & 32) && (R(1, 0x66d0) & 32)) {
+            (R(0, 0x66d3) & 1) && (R(1, 0x66d3) & 1)) {
             struct mCore *guest = cores[1];
             unsigned visit = guest->busRead16(guest, 0x030066d0);
-            guest->busWrite16(guest, 0x030066d0, visit - 64);
+            guest->busWrite16(guest, 0x030066d0, visit - 1);
             syncWorld(cores, &world, true);
-            REQUIRE(!(R(0, 0x6694) & 32) && !(R(1, 0x6694) & 32));
+            REQUIRE(!(R(0, 0x6697) & 1) && !(R(1, 0x6697) & 1));
             guest->busWrite16(guest, 0x030066d0, visit);
             guest->busWrite32(guest, 0x030066dc, 0);
             REQUIRE(advanceSession(0, 0));
@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
     REQUIRE(delayed && world.approvals == 11 && arrived());
     REQUIRE(room(0) == 16 && room(1) == 16);
     REQUIRE(R(0, 0xb87) == 3 && R(1, 0xb87) == 3);
-    REQUIRE(R(1, 0x60fc) == 8); // The three return crossings used cable reports.
+    REQUIRE(R(1, 0x60fc) == 11); // Door coordination stays direct even in cable mode.
     REQUIRE(cores[1]->busRead32(cores[1], 0x030060f8) >= 250);
     setDirect(true);
     bool download = false, outage = false;
@@ -77,6 +77,7 @@ int main(int argc, char **argv) {
         unsigned h = 0, g = 0;
         int r = room(0);
         int station = r == 16 ? 6 : r == 9 ? 17 : r == 32 ? 31 : 0;
+        if (r == 74 && arrived()) REQUIRE(R(0, 0x66d2) == 74 && R(1, 0x66d2) == 74);
         if (station && (R(0, 0x60e4) != station || NAV_STAGE(0) != 2 || NAV_STAGE(1) != 2)) {
             h = g = frame % 12 < 4 ? KEY(A) : 0;
         } else if (r == 16) {
@@ -124,12 +125,40 @@ int main(int argc, char **argv) {
     }
     REQUIRE(cores[1]->busRead32(cores[1], 0x030060f8) > 450);
     REQUIRE(download && outage && arrived() && paired());
-    REQUIRE(world.approvals == 27 && R(1, 0x60fc) == 24);
+    REQUIRE(world.approvals == 27 && R(1, 0x60fc) == 27);
     for (int i = 0; i < 2; ++i) {
         REQUIRE(R(i, 0x6680) == 58 && R(i, 0x1314) < 10);
-        REQUIRE(room(i) == 38 && (R(i, 0x66d0) & 31) == 24);
+        REQUIRE(room(i) == 38 && R(i, 0x66d2) == 24);
         REQUIRE(R(i, 0xb87) == 9 && (R(i, 0x131b) & 1));
     }
+    REQUIRE(roomPoint && lastRoomToken == world.lastApproval);
+    // Reuse the paired arrival. Let one player fall, then try a different
+    // approach without replaying any rooms or injecting damage.
+    for (int tick = 0; tick < 250 && !pairKnockedOut(); ++tick)
+        REQUIRE(advanceSession(0, 0));
+    REQUIRE(pairKnockedOut() && retryPair(false));
+    REQUIRE(arrived() && paired() && room(0) == 38 && room(1) == 38);
+    REQUIRE(R(0, 0x1314) == 10 && R(1, 0x1314) == 10);
+    unsigned reads = poseCount();
+    for (int tick = 0; tick < 825; ++tick) {
+        unsigned keys = 0;
+        if (tick >= 30 && tick < 72) keys = KEY(RIGHT);
+        if (tick >= 72 && tick < 78) keys = KEY(LEFT);
+        if (tick >= 365) keys = KEY(R) | (tick % 14 < 3 ? KEY(B) : 0);
+        REQUIRE(advanceSession(keys, keys));
+        REQUIRE(paired() && arrived());
+    }
+    REQUIRE(poseCount() > reads + 100);
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE(R(i, 0x6688) && R(i, 0x668c));
+        REQUIRE(R(i, 0x6688) + R(i, 0x668c) >= 150);
+        REQUIRE(R(i, 0x1cd) == 63); // Slot 2 has changed to Core-X.
+    }
+    REQUIRE(retryPair(false) && retryCount() == 2);
+    REQUIRE(R(0, 0x1314) == 10 && R(1, 0x1314) == 10 && paired());
+    for (int tick = 0; tick < 180; ++tick) REQUIRE(advanceSession(0, 0));
+    REQUIRE(arrived() && paired());
+    printf("PASS paired knockout retry, Arachnus phase change and second retry\n");
     printf("host beam frames %u\n", rendered);
     endSession();
     printf("PASS %u arrivals, %u guest shot frames, %u guest damage publications\n",

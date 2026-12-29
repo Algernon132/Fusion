@@ -1,3 +1,4 @@
+#include "checkpoint.h"
 #include "session.h"
 #include "poses.h"
 #include "world.h"
@@ -37,8 +38,8 @@ static unsigned byteAt(int i, unsigned offset) {
 
 int room(int i) { return byteAt(i, 0x2d); }
 bool arrived(void) {
-    uint16_t token = cores[0]->busRead16(cores[0], 0x030066d0);
-    return (token & 32) && token == cores[1]->busRead16(cores[1], 0x030066d0) &&
+    uint32_t token = cores[0]->busRead32(cores[0], 0x030066d0);
+    return (token & VISIT_LOADED) && token == cores[1]->busRead32(cores[1], 0x030066d0) &&
            !cores[0]->busRead16(cores[0], 0x030066d4) && !cores[1]->busRead16(cores[1], 0x030066d4);
 }
 int positionX(int i) { return cores[i]->busRead16(cores[i], 0x0300125a); }
@@ -46,6 +47,61 @@ bool paired(void) {
     for (int i = 0; i < 2; ++i)
         if (byteAt(i, 0x6034) != 4 || byteAt(i, 0x6008) != 1 + 16*i ||
             !byteAt(i, 0x6040) || !byteAt(i, 0x600c)) return false;
+    return true;
+}
+
+static struct Checkpoint *manualPoint, *roomPoint;
+static uint32_t lastRoomToken;
+static unsigned retries;
+static bool failed;
+
+unsigned retryCount(void) { return retries; }
+
+static bool stablePair(void) {
+    if (failed || !paired() || room(0) != room(1) || byteAt(0, 0x2c) != byteAt(1, 0x2c) ||
+        byteAt(0, 0xb87) != byteAt(1, 0xb87)) return false;
+    for (int i = 0; i < 2; ++i) {
+        struct mCore *p = cores[i];
+        if (p->busRead32(p, 0x03006000) != 0x434f4f50 ||
+            p->busRead32(p, 0x030066d4) || p->busRead32(p, 0x030060d4) ||
+            p->busRead16(p, 0x03000be0) != 2 || !p->busRead16(p, 0x03001310)) return false;
+    }
+    return arrived() || (!room(0) && !cores[0]->busRead32(cores[0], 0x030066d0)
+                         && !cores[1]->busRead32(cores[1], 0x030066d0));
+}
+
+static bool remember(struct Checkpoint **slot) {
+    if (!stablePair()) return false;
+    struct Checkpoint *next = capturePair(cores, target, &world, &stats);
+    if (!next) return false;
+    discardPair(*slot);
+    *slot = next;
+    return true;
+}
+
+bool pairKnockedOut(void) {
+    if (!roomPoint || failed) return false;
+    for (int i = 0; i < 2; ++i)
+        if (cores[i]->busRead32(cores[i], 0x03006000) == 0x434f4f50 &&
+            (byteAt(i, 0x1245) == 62 || byteAt(i, 0xbe0) == 5)) return true;
+    return false;
+}
+
+bool markPair(void) { return remember(&manualPoint); }
+
+bool retryPair(bool manual) {
+    struct Checkpoint *point = manual ? manualPoint : roomPoint;
+    if (!point || failed) return false;
+    if (!restorePair(point, cores, nodes, blocked, &target, &world, &stats)) {
+        failed = true; // Never advance a partially restored pair.
+        return false;
+    }
+    if (manual) {
+        // A manual rewind invalidates the automatic slot from the future.
+        discardPair(roomPoint);
+        roomPoint = NULL;
+    }
+    ++retries;
     return true;
 }
 
@@ -91,8 +147,11 @@ static unsigned menu(int i) {
 
 bool advanceSession(unsigned p1, unsigned p2) {
     static bool boot = true;
+    if (failed) return false;
     if (boot && paired()) boot = false;
     if (!boot) {
+        uint32_t token = cores[0]->busRead32(cores[0], 0x030066d0);
+        if ((!roomPoint || token != lastRoomToken) && remember(&roomPoint)) lastRoomToken = token;
         bool enabled = direct && paired();
         syncWorld(cores, &world, enabled);
         syncPoses(cores, &stats, enabled);
@@ -118,6 +177,8 @@ size_t takeAudio(int16_t *samples, size_t frames) {
 }
 
 void endSession(void) {
+    discardPair(manualPoint);
+    discardPair(roomPoint);
     for (int i = 0; i < 2; i++) {
         struct mCore *p = cores[i];
         p->setPeripheral(p, mPERIPH_GBA_LINK_PORT, NULL);
