@@ -153,10 +153,10 @@ static void paint(HWND window) {
              muted ? L"Unmute" : output ? L"Mute" : L"No audio");
     if (diagnostics) {
         struct PlaytestInfo a = playtestInfo(0), b = playtestInfo(1);
-        swprintf(status, 130, L"%ls   P1  A%u R%u E%u V%u %ls    |    P2  A%u R%u E%u V%u %ls",
+        swprintf(status, 130, L"%ls   P1  A%u R%u E%u V%u S%02X %ls    |    P2  A%u R%u E%u V%u S%02X %ls",
                  paired() ? (arrived() ? L"Linked" : L"Loading") : L"Waiting",
-                 a.area, a.room, a.event, a.visit, a.morph ? L"Ball" : L"",
-                 b.area, b.room, b.event, b.visit, b.morph ? L"Ball" : L"");
+                 a.area, a.room, a.event, a.visit, a.stabilizers, a.morph ? L"Ball" : L"",
+                 b.area, b.room, b.event, b.visit, b.stabilizers, b.morph ? L"Ball" : L"");
     }
     if (notice && (LONG)(until - GetTickCount()) > 0)
         swprintf(status, 130, L"%ls", notice);
@@ -200,7 +200,7 @@ static LRESULT CALLBACK handle(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 L"P1   WASD   |   K jump   |   J fire   |   Q / E shoulders\nU Select   |   I Start\n\n"
                 L"P2   Arrows + number pad (Num Lock on)\n2 jump   |   1 fire   |   4 / 6 shoulders   |   7 Select   |   8 Start\n\n"
                 L"F2 direct / cable sync   |   F3 screen layout   |   F11 fullscreen\n"
-                L"F4 playtest info (area, room, event, visit, Morph Ball)\n"
+                L"F4 playtest info (area, room, event, visit, stabilizers, Morph Ball)\n"
                 L"F5 bookmark both   |   F8 retry room   |   F9 recall bookmark\n"
                 L"Knockouts retry together. Marks expire when you close the app.\n"
                 L"Host leads through doors. P pauses both. M toggles host sound.",

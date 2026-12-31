@@ -48,6 +48,10 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(shortcuts[33, 80], 13)
         self.assertEqual(shortcuts[80, 33], 13)
         self.assertEqual(shortcuts[81, 82], 14)
+        east = [SECTOR_ROUTES[1, room] for room in (0, 3, 4, 5, 6, 32)]
+        for src, dst in zip(east, east[1:]):
+            self.assertEqual(shortcuts[src, dst], 14)
+            self.assertEqual(shortcuts[dst, src], 14)
         self.assertNotEqual(SECTOR_ROUTES[1, 0], native_room_table(desktop=True)[0])
         broken = dict(graph)
         broken[DoorID(0, 67)] = graph[DoorID(0, 66)]

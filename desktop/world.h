@@ -13,10 +13,16 @@ struct ShellState {
     bool collected;
 };
 
+struct FanState {
+    uint32_t visit;
+    unsigned bit, remaining;
+};
+
 struct WorldStats {
     unsigned approvals, shotFrames[2], damageUpdates[2];
     uint32_t lastApproval;
     struct ShellState shell;
+    struct FanState fan;
 };
 
 void syncWorld(struct mCore *cores[2], struct WorldStats *stats, bool direct);

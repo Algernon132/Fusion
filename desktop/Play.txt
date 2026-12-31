@@ -1,4 +1,4 @@
-FUSION OVERDRIVE  /  Desktop preview 06
+FUSION OVERDRIVE  /  Desktop preview 07
 Windows x64  |  Local two-player  |  v16 Arrival
 
 1. Extract the ZIP. Run Fusion-Overdrive.exe.
@@ -33,7 +33,7 @@ Fire / cancel       X or B              J              Numpad 1
 L / R               LB / RB             Q / E          Numpad 4 / 6
 Select / Start      Back / Start        U / I          Numpad 7 / 8
 
-F4 toggles area, room, story event, visit and Morph Ball status.
+F4 toggles area, room, story event, visit, stabilizers and Morph Ball status.
 F1 shows controls. F2 switches between direct and cable sync.
 F3 switches between side-by-side and stacked views. F11 toggles fullscreen.
 Stay in Direct for shared Core-X combat. Both modes use desktop arrival checks and a link.
@@ -84,9 +84,28 @@ Both players tap A through each Navigation briefing. F4 shows room IDs.
 - Select + Down takes both players into Sector 1. Go Right to
   Navigation. Finish the briefing together. Go Right through the
   stations to the first large room (F4 shows A1 R0 E14).
-- Try rolling around together. This room is the current endpoint.
-  To return, use Select + Left through the stations to the lift in
-  A1 R41, then Select + Up. Wait for both players to land in A0 R28.
+
+SECTOR 1  /  FIRST STABILIZER
+
+- Stay in Direct mode. From room 0, P1 uses Select + Right through
+  rooms 3 and 4 to room 5. Release Select when room 5 loads.
+- Use Select + Left once to enter room 4 from the east. This shortcut
+  gets you to the exposed side of the fan. Press F5 once both land.
+- One player can stay by the door. Walk left into the dip beside the
+  fan, face left and jump straight up. Fire a missile as the cannon
+  lines up with the opening. Time your shots around the moving covers.
+  Three clean missile hits are enough. Both players can contribute.
+- Your partner and link badge briefly hide while the message uses
+  their graphics space. Wait for both messages to finish. F4 shows
+  S00 before the repair and S01 on both sides afterward.
+- Select + Right through 5 and 6 reaches the second stabilizer room
+  (A1 R32). This is the route endpoint. The second fight is untested.
+- Return with Select + Left through 6 and 5. Stop in 4 to check that
+  the air stayed clear. Continue left through 3 and 0 to the stations
+  and lift in A1 R41, then Select + Up to A0 R28.
+
+F8 restores the state on room entry. Using it before leaving the fan
+room will undo the repair. F5 and F9 also rewind objective progress.
 
 These are temporary shortcuts. They can skip scenes and do not unlock
 the rest of the sector. If stuck, take a screenshot with F4 on before

@@ -58,6 +58,8 @@ if [[ $1 == campaign ]]; then
     exit
 fi
 if [[ $1 == smoke ]]; then
+    cc "${flags[@]}" -DUSE_PTHREADS desktop/world.c desktop/fan_test.c -o "$out/fan-test"
+    "$out/fan-test"
     cc "${flags[@]}" -DUSE_PTHREADS desktop/session.c desktop/poses.c desktop/world.c desktop/checkpoint.c desktop/smoke.c "$lib/libmgba.a" \
        -lm -pthread -o "$out/smoke-runner"
     "$out/smoke-runner" "$rom"

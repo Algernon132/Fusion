@@ -10,6 +10,44 @@ static int frame;
     fprintf(stderr, "frame %d failed: %s\n", frame, #condition); return 1; \
 } } while (0)
 
+// Start from both players on the western ledge of Sector 1 room 0.
+// Approach the exposed face via room 5. Only the guest fires.
+static int firstFan(void) {
+    for (int step = 0; step < 3990; ++step) {
+        unsigned h = 0, g = 0;
+        if (step < 330) h = KEY(SELECT) | KEY(RIGHT);
+        if (step >= 460 && step < 510) h = KEY(SELECT) | KEY(LEFT);
+        if (step >= 650 && step < 717) g = KEY(LEFT);
+        if (step >= 878 && step < 1530) {
+            int jump = (step - 878) % 256;
+            g = KEY(R) | (jump < 29 ? KEY(A) : 0) | (jump >= 12 && jump < 15 ? KEY(B) : 0);
+        }
+        if (step >= 1650 && step < 1950 && step % 15 < 3) h = g = KEY(A);
+        if (step >= 2000 && step < 2450 && room(0) != 32) h = KEY(SELECT) | KEY(RIGHT);
+        if (step >= 2630 && step < 3400 && room(0) != 4) h = KEY(SELECT) | KEY(LEFT);
+        if (step >= 3560 && room(0) != 0) h = KEY(SELECT) | KEY(LEFT);
+        REQUIRE(advanceSession(h, g) && !pairKnockedOut());
+        if (step == 1000 || step == 1250) {
+            for (int i = 0; i < 2; ++i)
+                REQUIRE(R(i, 0x140 + 4*56 + 20) == (step == 1000 ? 11 : 1));
+        }
+        if (step == 1900 || step == 2550 || step == 3250 || step == 3989) {
+            REQUIRE(paired() && arrived());
+            for (int i = 0; i < 2; ++i) {
+                struct PlaytestInfo info = playtestInfo(i);
+                REQUIRE(info.area == 1 && info.stabilizers == 1 && info.event == 14);
+                REQUIRE(info.room == (step == 2550 ? 32 : step == 3989 ? 0 : 4));
+                if (info.room == 4) {
+                    REQUIRE(R(i, 0x140 + 56 + 29) == 44 && !R(i, 0x140 + 56 + 20));
+                    REQUIRE(R(i, 0x140 + 56 + 36) == 2);
+                }
+            }
+        }
+    }
+    puts("PASS guest missiles, native fan restart, second fan room and persistent return");
+    return 0;
+}
+
 int main(int argc, char **argv) {
     REQUIRE(argc == 2);
     FILE *file = fopen(argv[1], "rb");
@@ -203,6 +241,7 @@ int main(int argc, char **argv) {
                 REQUIRE(pixels > 20);
             }
         }
+        if (t == 8640) REQUIRE(!firstFan());
         if (t == 8800) {
             REQUIRE(arrived() && paired() && poseCount() > reads + 100);
             for (int i = 0; i < 2; ++i) {

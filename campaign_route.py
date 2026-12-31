@@ -208,13 +208,19 @@ def campaign_edges(doors, *, desktop=False, catalog=None):
 
 # Only reviewed native links enter the runtime. A room number is local to
 # its area. Door zero is the Sector 1 elevator, not an absent connection.
-SECTOR_ROUTES = {(1, 41): 80, (1, 2): 81, (1, 1): 82, (1, 11): 83, (1, 0): 84}
+SECTOR_ROUTES = {(1, 41): 80, (1, 2): 81, (1, 1): 82, (1, 11): 83, (1, 0): 84,
+                 (1, 3): 85, (1, 4): 86, (1, 5): 87, (1, 6): 88, (1, 32): 89}
 SECTOR_LINKS = {
     (0, 67): (33, 80, DOWN), (1, 0): (80, 33, UP),
     (1, 86): (80, 81, RIGHT), (1, 87): (81, 80, LEFT),
     (1, 6): (81, 82, RIGHT), (1, 5): (82, 81, LEFT),
     (1, 4): (82, 83, RIGHT), (1, 90): (83, 82, LEFT),
     (1, 78): (83, 84, RIGHT), (1, 2): (84, 83, LEFT),
+    (1, 3): (84, 85, RIGHT), (1, 9): (85, 84, LEFT),
+    (1, 10): (85, 86, RIGHT), (1, 11): (86, 85, LEFT),
+    (1, 12): (86, 87, RIGHT), (1, 13): (87, 86, LEFT),
+    (1, 14): (87, 88, RIGHT), (1, 15): (88, 87, LEFT),
+    (1, 16): (88, 89, RIGHT), (1, 66): (89, 88, LEFT),
 }
 
 

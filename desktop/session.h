@@ -24,7 +24,7 @@ unsigned retryCount(void);
 bool pairKnockedOut(void);
 
 struct PlaytestInfo {
-    unsigned area, room, event, visit;
+    unsigned area, room, event, visit, stabilizers;
     bool morph;
 };
 struct PlaytestInfo playtestInfo(int player);

@@ -196,6 +196,6 @@ void endSession(void) {
 struct PlaytestInfo playtestInfo(int i) {
     return (struct PlaytestInfo){
         byteAt(i, 0x2c), room(i), byteAt(i, 0xb87),
-        cores[i]->busRead16(cores[i], 0x030066d0), (byteAt(i, 0x131c) & 64) != 0
+        cores[i]->busRead16(cores[i], 0x030066d0), byteAt(i, 0x6ae) & 31, (byteAt(i, 0x131c) & 64) != 0
     };
 }

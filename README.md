@@ -1,6 +1,6 @@
 # Fusion Overdrive
 
-**Desktop Preview 06** is the primary development path on this branch. [Windows setup, controls and milestones](desktop/README.md) cover local co-op from the ship through Arachnus and Morph Ball into the first Sector 1 rooms, with paired room retries. The standalone app requires a clean US ROM. The following release notes describe the separate GBA builds.
+**Desktop Preview 07** is the primary development path on this branch. [Windows setup, controls and milestones](desktop/README.md) cover local co-op from the ship through Arachnus and Morph Ball into Sector 1 through the first atmospheric stabilizer to room 32, with paired room retries. The standalone app requires a clean US ROM. The following release notes describe the separate GBA builds.
 
 An experimental Metroid Fusion ROM hack for the US release. This repository contains the patch-building source and development notes. Supply your own clean ROM locally. No original or patched ROMs, extracted assets, saves, or BIOS files belong in this repository.
 

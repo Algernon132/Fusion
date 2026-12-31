@@ -4,9 +4,9 @@
 
 This branch embeds two mGBA 0.11.0 cores in a single process. The Windows x64 frontend runs without Python or a separate emulator. It takes the original US ROM at launch. The normal GBA build and default version are unchanged.
 
-## Preview 06 · Primary campaign build
+## Preview 07 · Primary campaign build
 
-In Direct mode the campaign now runs from the ship through Arachnus, the shared Core-X and Morph Ball reward to the opening of Sector 1. Stop at area 1, room 0, event 14. The elevator works in both directions. [Play.txt](Play.txt) lists temporary shortcuts, some of which bypass scenes. F4 shows each player's area, room, story event, visit and Morph Ball flag. Cable comparison mode lacks the shared shell and pickup relay.
+In Direct mode the campaign now runs from the ship through Arachnus, the shared Core-X and Morph Ball reward to the first atmospheric stabilizer and onward to Sector 1 room 32. The second stabilizer fight still needs validation. The elevator works in both directions. [Play.txt](Play.txt) lists temporary shortcuts, some of which bypass scenes. F4 shows each player's area, room, story event, visit, stabilizer mask and Morph Ball flag. Stay in Direct mode for shared objectives.
 
 ### Recovery
 
@@ -22,7 +22,7 @@ Main Deck uses its original room table. Other areas use (area, room) pairs in th
 
 ### Next milestones
 
-1. Cover the first atmospheric stabilizer and its persistent room change before expanding the other four.
+1. Verify the ceiling target in room 32, then expand the route toward Charge Beam. Check mixed stabilizer bits on return.
 2. Replace shortcuts with native triggers and restore skipped scenes. Check backtracking after event changes.
 3. Introduce versioned campaign saves with inventory and event reconciliation. Keep emulator checkpoints local to their running session.
 
@@ -38,7 +38,7 @@ bash desktop/build.sh campaign /path/to/clean.gba
 bash desktop/build.sh windows /path/to/clean.gba
 ```
 
-The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-06.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
+The first build downloads and verifies the same mGBA source archive as the linked tests. To work offline, stage that archive at `build/desktop/mgba.tar.gz`. Build one target at a time. The Windows output is `dist/Fusion-Overdrive-Desktop-07.zip`. Keep generated headers, executables, ROMs and archives local. No user game image belongs in the repository or release package.
 
 ## How it works
 
@@ -60,7 +60,7 @@ All addresses below are Link Mode IWRAM on the desktop build only. Menu initiali
 
 | Address | Contents | Writer |
 |---|---|---|
-| 030060EC–EF | Route report, bit 31 direct, bit 30 valid source, bit 29 single-use heartbeat, bit 28 same-visit direct effects, low byte request or readiness | Desktop coordinator |
+| 030060EC–EF | Route report, bit 31 direct, bit 30 valid source, bit 29 single-use heartbeat, bit 28 same-visit direct effects, bit 27 native banner, low byte request or readiness | Desktop coordinator |
 | 030060F0–F3 | Host actor X/Y, two halfwords | Desktop coordinator |
 | 030060F4–F7 | Actor ID and visit, cleared before publishing each frame | Desktop coordinator |
 | 030060F8–FF | Counts of applied guest positions and accepted direct requests | ARM guest |
@@ -104,3 +104,15 @@ The post-boss shell uses the active secondary attached to slot 2 during event 9,
 The runner checks a guest-first pickup, both refills, use of Morph Ball in Sector 1, and a return to the Main Deck with a retry on the lift landing. After a door clears the serial pose latch, a fresh direct pose can now drive rendering. The initial handshake and cable comparison still require serial data.
 
 Use `FUSION_ROM=/path/to/clean.gba python -m unittest discover -s tests -p 'test_campaign*.py'` for catalog, redirect and frozen graph checks.
+
+### Preview 07 objective handling
+
+The eastern branch adds native Sector 1 rooms 3, 4, 5, 6 and 32. All ten new directed edges require event 14 or later. The test approaches the first fan from room 5 via a shortcut. It does not establish a continuous shortcut-free route.
+
+In Direct mode, `world.c` follows the active parasite's parent slot to identify the fan independently on each core. Shared HP starts at 21 for a new visit and fan. Each step adds both games' decreases since the last joint value. A terminal hit can advance one engine before the other. While one native online bit differs, the partner's matching parasite enters its own death handler. The coordinator never writes the story event or the online mask at 030006AE. A persistent mismatch blocks departures. F8 restores the room checkpoint if needed.
+
+F4 prints S followed by the native five-bit mask in hex. S01 means the first fan is running, S03 means the first two are running. This tracks session progress only. Automatic and manual checkpoints include the damage accumulator alongside both native game states.
+
+The smoke target runs synthetic tests for both owners, all five parent IDs, stale visits and simultaneous damage. The paired campaign runner exercises three guest-only hits in room 4, checks the mask in room 32, then returns to check the original fan. Other enemies in these rooms still run locally.
+
+During a native message in either stabilizer room, the game reuses the partner and badge tiles for text. The desktop route report reserves those tiles on both screens, suppresses extra drawings and holds exits until the message clears. The local player and the session remain active.

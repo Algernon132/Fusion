@@ -641,6 +641,10 @@ draw_hook:
     ldr r3,[r1,#12]
     add r3,r3,#1
     str r3,[r1,#12]
+    ; Native message tiles overlap the partner and link badge banks.
+    ldr r0,[r4,#0xec]
+    tst r0,#0x08000000
+    bne draw_poll
 .endif
 .if V10
     ldr r1,[r4,#0xd0]
@@ -794,6 +798,11 @@ remap_done:
     strh r0,[r11]
 draw_poll:
     bl link_poll
+.if DESKTOP
+    ldr r0,[r4,#0xec]
+    tst r0,#0x08000000
+    bne draw_done
+.endif
 .if V6
 .if V7
     call 0x087a1004
@@ -813,6 +822,11 @@ vblank_hook:
     cmp r0,#0
     beq vblank_done
     ldr r4,=0x03006000
+.if DESKTOP
+    ldr r0,[r4,#0xec]
+    tst r0,#0x08000000
+    bne vblank_done
+.endif
 .if V6
 .if V7
     call 0x087a1008
